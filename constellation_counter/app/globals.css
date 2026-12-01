@@ -767,3 +767,75 @@ h1 {
     margin-bottom: 20px;
   }
 }
+
+.history-selector {
+  padding: 22px 24px;
+}
+.history-selector label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.history-selector input {
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: white;
+  margin-bottom: 12px;
+}
+.history-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 25px;
+  margin: 20px 0;
+}
+.history-counts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.history-counts dd {
+  margin: 8px 0 0;
+  color: var(--purple);
+  font-size: 28px;
+}
+
+.report-date {
+  min-width: 11rem;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-table th,
+.report-table td {
+  padding: 0.65rem 0.25rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.09);
+  text-align: right;
+}
+
+.report-table th:first-child {
+  text-align: left;
+}
+
+.report-table + .muted {
+  margin-top: 0.75rem;
+}
+
+.replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.replay-controls button {
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
