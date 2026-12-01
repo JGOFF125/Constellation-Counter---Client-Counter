@@ -101,3 +101,9 @@ curl -H "Authorization: Bearer ${CONSTELLATION_DEMO_API_KEY}" \
 ```
 
 Omit `date` to request the latest completed day available in the selected demo store. The protected route returns only synthetic reports. The separate public dashboard endpoint also serves demo data so that the current prototype can run with its local demo login. Microsoft sign-in, role management, the live vendor integrations, a confirmed capacity and forecasting remain separate work.
+
+### Simulated live view
+
+In the dashboard, choose a report date and select **Play simulated day**. The replay starts at opening and advances five simulated minutes every second. Occupancy, entries, exits, sales and the current 15-minute interval update as it runs. Ticket activity within a day is simulated using the arrival curve. At closing, totals match the completed report exactly. **Back to daily report** restores all historical figures for the chosen date.
+
+The replay runs from the existing report in the browser. It makes no live vendor requests and requires no scheduled server jobs or Firestore writes. Keep the report format stable as we add separate Traf-Sys and SQL Server data providers. The hosting decision can remain separate from those providers.

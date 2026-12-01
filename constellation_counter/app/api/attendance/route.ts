@@ -1,5 +1,5 @@
 
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import type { AttendanceRecord } from "@/types/attendance";
 
 type MelbourneRecord = {
@@ -15,6 +15,7 @@ const API_URL =
   "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-past-hour-counts-per-minute/records";
 
 export async function GET() {
+  await connection();
   try {
     const url = new URL(API_URL);
 

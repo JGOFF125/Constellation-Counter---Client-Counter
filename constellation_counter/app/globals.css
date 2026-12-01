@@ -825,3 +825,17 @@ h1 {
 .report-table + .muted {
   margin-top: 0.75rem;
 }
+
+.replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.replay-controls button {
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}

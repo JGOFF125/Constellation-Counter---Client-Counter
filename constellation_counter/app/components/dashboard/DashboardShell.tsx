@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
+import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
 import FeaturePanel from "./FeaturePanel";
 import SparkBrand from "../SparkBrand";
 
@@ -17,14 +18,16 @@ const views = [
 const formatCount = (count: number) => count.toLocaleString("en-CA");
 
 function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }) {
-  const busiest = report.records.reduce((peak, row) => row.entrants > peak.entrants ? row : peak);
-  const rows = full ? report.records : report.records.slice(0, 8);
+  const busiest = report.records.reduce<DemoReport["records"][number] | undefined>(
+    (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
+  );
+  const rows = full ? report.records : report.records.slice(-8);
 
   return (
     <FeaturePanel
       eyebrow="People counter"
       title="Visitor flow"
-      description={`15-minute readings · Busiest arrival interval started at ${busiest.time}`}
+      description={busiest ? `15-minute readings · Busiest arrival interval started at ${busiest.time}` : "Readings appear as the replay advances"}
     >
       <table className="report-table">
         <thead>
@@ -41,7 +44,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
           ))}
         </tbody>
       </table>
-      {!full && <p className="muted">Open Attendance to see the full day</p>}
+      {!full && rows.length > 0 && <p className="muted">Showing up to eight recent intervals</p>}
     </FeaturePanel>
   );
 }
@@ -72,9 +75,24 @@ export default function DashboardShell() {
   const [view, setView] = useState<View>("overview");
   const [date, setDate] = useState("");
   const [latest, setLatest] = useState("");
-  const [report, setReport] = useState<DemoReport | null>(null);
+  const [dailyReport, setReport] = useState<DemoReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [replayStart, setReplayStart] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const duration = dailyReport ? replayDuration(dailyReport) : 0;
+  const replaying = replayStart !== null;
+  const report = dailyReport && replaying ? replayReport(dailyReport, elapsed) : dailyReport;
+
+  useEffect(() => {
+    if (replayStart === null || !duration) return;
+    const timer = window.setInterval(() => {
+      const minutes = Math.min(duration, Math.floor((performance.now() - replayStart) / 1000) * 5);
+      setElapsed(minutes);
+      if (minutes >= duration) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [replayStart, duration]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,7 +122,9 @@ export default function DashboardShell() {
   const active = views.find((item) => item.id === view)!;
 
   const metrics = report ? [
-    { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside", symbol: "◎" },
+    replaying
+      ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time", symbol: "◎" }
+      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside", symbol: "◎" },
     { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings", symbol: "↘" },
     { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings", symbol: "↗" },
     { label: "Tickets sold", value: report.tickets.sold, detail: "All sales categories", symbol: "▤" },
@@ -146,6 +166,9 @@ export default function DashboardShell() {
             value={date || latest}
             latest={latest}
             onChange={(nextDate) => {
+              if (nextDate === date) return;
+              setReplayStart(null);
+              setElapsed(0);
               setReport(null);
               setError("");
               setLoading(true);
@@ -158,6 +181,27 @@ export default function DashboardShell() {
           <span className="notice-icon" aria-hidden="true">i</span>
           <p><strong>Demo data</strong><span>Simulated entrance readings, ticket sales and admission scans</span></p>
         </div>
+
+        {dailyReport && (
+          <div className="replay-controls">
+            <button
+              type="button"
+              onClick={() => {
+                setElapsed(0);
+                setReplayStart(replaying ? null : performance.now());
+              }}
+            >
+              {replaying ? "Back to daily report" : "Play simulated day"}
+            </button>
+            {replaying && (
+              <p>
+                <strong>{replayClock(dailyReport, elapsed)} Calgary time</strong>
+                {" · "}
+                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second"}
+              </p>
+            )}
+          </div>
+        )}
 
         <div id="view-content" className="view-content" aria-busy={loading}>
           {loading && <p role="status">Loading report…</p>}
