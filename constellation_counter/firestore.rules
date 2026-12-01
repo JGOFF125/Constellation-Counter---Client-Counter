@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the server and seed script use demoDailyReports via IAM
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

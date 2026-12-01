@@ -800,3 +800,28 @@ h1 {
   color: var(--purple);
   font-size: 28px;
 }
+
+.report-date {
+  min-width: 11rem;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-table th,
+.report-table td {
+  padding: 0.65rem 0.25rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.09);
+  text-align: right;
+}
+
+.report-table th:first-child {
+  text-align: left;
+}
+
+.report-table + .muted {
+  margin-top: 0.75rem;
+}
