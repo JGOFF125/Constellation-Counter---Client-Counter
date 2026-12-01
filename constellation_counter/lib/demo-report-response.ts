@@ -1,13 +1,14 @@
 import "server-only";
-import { demoCollection, demoDate, isReportDate, makeDemoReport, type DemoReport } from "./demo-data";
-import { demoDatabase } from "./firestore-demo";
+import { demoDate, isReportDate } from "./demo-data";
+import { getDemoReport } from "./demo-report-store";
 
 export const reportHeaders = { "Cache-Control": "no-store" };
 
 export async function demoReportResponse(request: Request) {
   const requestedDate = new URL(request.url).searchParams.get("date");
-  const date = requestedDate ?? demoDate();
-  if (!isReportDate(date) || date > demoDate()) {
+  const latest = demoDate();
+  const date = requestedDate ?? latest;
+  if (!isReportDate(date) || date > latest) {
     return Response.json({ message: "Choose a completed date in YYYY-MM-DD format" }, {
       status: 400,
       headers: reportHeaders,
@@ -15,26 +16,12 @@ export async function demoReportResponse(request: Request) {
   }
 
   try {
-    let report: DemoReport;
-    if (process.env.DEMO_STORE === "firestore") {
-      const reports = demoDatabase().collection(demoCollection);
-      const result = requestedDate
-        ? await reports.doc(date).get()
-        : (await reports.where("date", "<=", date)
-          .orderBy("date", "desc").limit(1).get()).docs[0];
-      const data = result?.data();
-      if (!data) {
-        return Response.json({ message: "No demo report for this date" }, {
-          status: 404,
-          headers: reportHeaders,
-        });
-      }
-      if (data.source !== "synthetic" || data.schemaVersion !== 1 || data.date !== result.id) {
-        throw new Error("Unexpected demo document");
-      }
-      report = data as DemoReport;
-    } else {
-      report = makeDemoReport(date);
+    const report = await getDemoReport(date, requestedDate !== null);
+    if (!report) {
+      return Response.json({ message: "No demo report for this date" }, {
+        status: 404,
+        headers: reportHeaders,
+      });
     }
     return Response.json(report, { headers: reportHeaders });
   } catch (error) {

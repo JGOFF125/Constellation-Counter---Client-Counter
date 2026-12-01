@@ -28,28 +28,12 @@ I use this account for local testing only and it does not protect the dashboard
 
 ## Current features
 
-- Responsive dashboard with TELUS Spark branding
-- Overview, Attendance and Ticket sales navigation
-- Live Melbourne sensor 3 directional counts, refreshed every 60 seconds
-- Five newest available readings in the attendance panel
-- Historical date selection under Attendance for sensor 11 at 09:00 Melbourne local time
-- Loading, empty and error states for the historical sample
+- Overview, Attendance and Ticket sales use the same daily report
+- Historical date selection, 15-minute readings, estimated occupancy and an accelerated live replay
+- Synthetic data runs immediately, with optional file and Firestore sources
+- Read-only report API with a server-side key
 
-I keep the historical sample separate from the live overview because they use different sensors and reporting windows
-
-I use April 19, 2026 as the starting historical sample date and other dates may have no available records
-
-I display Melbourne directional counts as test data, not Spark occupancy or unique visitors
-
-## Still pending
-
-- Spark database connection
-- Persistent storage and repeatable demo fixtures
-- Ticket sales component
-- Full attendance charts and reporting periods
-- Real authentication and authorization where required by the approved use cases
-
-I keep the team tasks and submission requirements in [the Phase 3 work plan](../docs/phase-3-plan.md)
+The dashboard and its demo route are for synthetic data. Spark authentication, live data connections and hosting are pending. I keep team tasks in [the Phase 3 work plan](../docs/phase-3-plan.md).
 
 ## Checks
 
@@ -100,10 +84,44 @@ curl -H "Authorization: Bearer ${CONSTELLATION_DEMO_API_KEY}" \
   "http://localhost:3000/api/v1/report?date=2026-11-29"
 ```
 
-Omit `date` to request the latest completed day available in the selected demo store. The protected route returns only synthetic reports. The separate public dashboard endpoint also serves demo data so that the current prototype can run with its local demo login. Microsoft sign-in, role management, the live vendor integrations, a confirmed capacity and forecasting remain separate work.
+Omit `date` to request the latest completed day available in the selected demo store. The protected route returns only synthetic reports. The separate public dashboard endpoint serves the same synthetic demo data. The API key demonstrates the handoff interface. It does not make those demo reports private. Microsoft sign-in, role management, the live vendor integrations, a confirmed capacity and forecasting remain separate work.
 
 ### Simulated live view
 
 In the dashboard, choose a report date and select **Play simulated day**. The replay starts at opening and advances five simulated minutes every second. Occupancy, entries, exits, sales and the current 15-minute interval update as it runs. Ticket activity within a day is simulated using the arrival curve. At closing, totals match the completed report exactly. **Back to daily report** restores all historical figures for the chosen date.
 
 The replay runs from the existing report in the browser. It makes no live vendor requests and requires no scheduled server jobs or Firestore writes. Keep the report format stable as we add separate Traf-Sys and SQL Server data providers. The hosting decision can remain separate from those providers.
+
+### Handoff with a portable data file
+
+Spark can start the current build without a database or Firebase account. To run the same dashboard against an aggregate export, create a local synthetic example:
+
+```sh
+node scripts/export-demo.mjs
+```
+
+Set these in the app server environment (or in `.env.local` for local development), restart the app, and open `/dashboard`:
+
+```dotenv
+DEMO_STORE=export
+DEMO_EXPORT_FILE=/absolute/path/to/demo-export.json
+```
+
+Use an absolute path outside the app's public folder. The file is reread on each report request, so replace it atomically if updating it while the app is running. An invalid file returns 503 and a missing requested date returns 404. The app does not substitute simulated results after an import error. Unset both variables to restore generated reports.
+
+| Export field | What it represents |
+| --- | --- |
+| `version`, `kind` | `1` and `synthetic-demo` |
+| `days[].date` | A unique Calgary calendar date in `YYYY-MM-DD` |
+| `days[].readings[]` | Consecutive 15-minute rows with Calgary `time`, UTC ISO `startsAt`, nonnegative `entrants` and `exits`. Each day starts with occupancy zero |
+| `days[].tickets` | `admissionScans` and `byType`, a list of distinct `{type, sold}` rows. Door passages and ticket counts are separate |
+
+Use synthetic fixtures only. This export mode is for testing the mapping and report contract, and its data is visible through the demo endpoint.
+
+### Live integration handoff
+
+The dashboard and API share their report source in `lib/demo-report-store.ts`. Keep the existing version 1 report response when replacing the source for the internal deployment.
+
+- **People counters.** Get a redacted Traf-Sys response and confirm the reporting grain and timezone. The supplied service describes hourly counts. Preserve hourly counts until a finer-grained source is available. Any estimated 15-minute distribution would need labeling.
+- **Ticket sales.** Get a redacted SQL Server schema or aggregate extract that identifies sales, ticket types, and admission scans. Spark can then configure a server-side SQL-authenticated connection with read-only access to the approved views. Keep the connection values in the host's secret configuration.
+- **Hosting and access.** The demo uses the normal Node build and start commands. Choose the Microsoft host together based on access to SQL Server and Traf-Sys, operating cost, and maintenance. Before connecting real data, protect the dashboard and its data routes with Spark-approved Microsoft sign-in, roles and network access. The current demo login and API key do not replace that work.
