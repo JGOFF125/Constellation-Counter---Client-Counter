@@ -46,7 +46,7 @@ npm run build
 
 Use Node 24 and run `npm ci`, then `npm run dev`. The dashboard uses a repeatable, synthetic dataset by default. It includes 28 Calgary-time, 15-minute intervals per day, directional entrance counts, estimated occupancy, ticket totals by type, and admission scans. The default date is the last completed Calgary day.
 
-The model uses the [City of Calgary's reported 405,567 total Spark visits for 2024](https://pub-calgary.escribemeetings.com/filestream.ashx?DocumentId=330045#page=5) as a rough scale and [Spark's public admission types and hours](https://sparkscience.ca/plan-your-visit) as a reference. The daily patterns, team assumptions, ticket mix and reentries are simulated. [Melbourne's public directional counts](https://data.melbourne.vic.gov.au/explore/dataset/pedestrian-counting-system-past-hour-counts-per-minute/) are useful for testing irregular sensor input. They cover street traffic in the past hour and contain no ticket sales.
+The model uses the [City of Calgary's reported 405,567 total Spark visits for 2024](https://pub-calgary.escribemeetings.com/filestream.ashx?DocumentId=330045#page=5) as a rough scale and [Spark's public admission types and hours](https://sparkscience.ca/plan-your-visit) as a reference. The arrival pattern now blends measured hourly footfall with a synthetic venue model. Ticket mix, departures and reentries are simulated. [Melbourne's public directional counts](https://data.melbourne.vic.gov.au/explore/dataset/pedestrian-counting-system-past-hour-counts-per-minute/) are useful for testing irregular sensor input. They cover street traffic in the past hour and contain no ticket sales.
 
 To inspect one day plus a vendor-shaped hourly fixture:
 
@@ -125,3 +125,18 @@ The dashboard and API share their report source in `lib/demo-report-store.ts`. K
 - **People counters.** Get a redacted Traf-Sys response and confirm the reporting grain and timezone. The supplied service describes hourly counts. Preserve hourly counts until a finer-grained source is available. Any estimated 15-minute distribution would need labeling.
 - **Ticket sales.** Get a redacted SQL Server schema or aggregate extract that identifies sales, ticket types, and admission scans. Spark can then configure a server-side SQL-authenticated connection with read-only access to the approved views. Keep the connection values in the host's secret configuration.
 - **Hosting and access.** The demo uses the normal Node build and start commands. Choose the Microsoft host together based on access to SQL Server and Traf-Sys, operating cost, and maintenance. Before connecting real data, protect the dashboard and its data routes with Spark-approved Microsoft sign-in, roles and network access. The current demo login and API key do not replace that work.
+
+### Microsoft hosting trial
+
+The live demo can run with generated data and no Firebase credentials. The bundled [public footfall snapshot](data/README.md) informs the simulation. If Firestore or a file was previously seeded, regenerate the demo dataset to see the updated model in those modes.
+
+Build the portable Linux container from the app directory:
+
+```sh
+docker build -t constellation-counter-demo .
+docker run --rm -p 8080:8080 constellation-counter-demo
+```
+
+Open `http://localhost:8080/dashboard`. The container runs the Next.js standalone server as a non-root user and listens on port 8080. Azure App Service for Linux can run the same image. For a sidecar-enabled app, set the main container target port to 8080. For a classic custom container, set `WEBSITES_PORT=8080`. Use `/api/demo/report` for health verification in generated demo mode.
+
+[Microsoft's App Service container guide](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container) covers registry and port setup. Before a private pilot, require Spark-approved Entra ID sign-in, verify the dashboard and data routes reject unauthenticated requests, and agree on roles. Choose network access to SQL Server with Spark IT before adding or opening anything. [App Service Hybrid Connections](https://learn.microsoft.com/en-us/azure/app-service/app-service-hybrid-connections) is an option for a known private TCP host and port where the plan and environment support it. SQL Server authentication is separate from user sign-in. Set any approved read-only database credentials only in the host's secret configuration.

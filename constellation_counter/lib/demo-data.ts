@@ -1,3 +1,5 @@
+import footfall from "../data/melbourne-footfall.json" with { type: "json" };
+
 export const timeZone = "America/Edmonton";
 export const demoCollection = "demoDailyReports";
 
@@ -33,11 +35,29 @@ function calgaryTimestamp(date: string, time: string) {
   return new Date(date + "T" + time + ":00" + offset).toISOString();
 }
 
+function hourlyProfile(weekend: boolean) {
+  const samples = Array.from({ length: 7 }, () => [] as number[]);
+  for (const [date, hour, count] of footfall.rows as [string, number, number][]) {
+    const day = new Date(date + "T00:00:00Z").getUTCDay();
+    if ((day === 0 || day === 6) === weekend) samples[hour - 9].push(count);
+  }
+
+  return samples.map((counts) => {
+    const sorted = counts.sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return (sorted[middle] + sorted[Math.ceil(sorted.length / 2) - 1]) / 2;
+  });
+}
+
+const weekdayFootfall = hourlyProfile(false);
+const weekendFootfall = hourlyProfile(true);
+
 export function makeDemoReport(date: string) {
   const day = new Date(date + "T00:00:00Z").getUTCDay();
   const seed = Number(date.replaceAll("-", ""));
   const weekend = day === 0 || day === 6;
-  const admissions = (weekend ? 1440 : 860) + (seed * 73 % 331);
+  // I use Spark's annual attendance to set the overall scale
+  const admissions = (weekend ? 1450 : 970) + (seed * 73 % 301) - 150;
   const repeatEntries = Math.round(admissions * 0.06);
   const admissionsByType = [
     { type: "Adult", sold: Math.floor(admissions * 0.32) },
@@ -55,12 +75,16 @@ export function makeDemoReport(date: string) {
     const schoolGroup = (day === 2 || day === 4) && quarter === 4 ? 1.25 : 0;
     return 0.12 + morning + (weekend ? 0.85 : 0.5) * afternoon + schoolGroup;
   });
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  // I use the sensor readings for the shape of the day
+  const profile = weekend ? weekendFootfall : weekdayFootfall;
+  const observedWeights = weights.map((_, quarter) => profile[Math.floor(quarter / 4)]);
+  const observedTotal = observedWeights.reduce((sum, weight) => sum + weight, 0);
+  const modeledTotal = weights.reduce((sum, weight) => sum + weight, 0);
   let weightSoFar = 0;
   let allocated = 0;
   weights.forEach((weight, quarter) => {
-    weightSoFar += weight;
-    const totalArrivals = Math.round(admissions * weightSoFar / totalWeight);
+    weightSoFar += 0.6 * weight / modeledTotal + 0.4 * observedWeights[quarter] / observedTotal;
+    const totalArrivals = Math.round(admissions * weightSoFar);
     const count = totalArrivals - allocated;
     allocated = totalArrivals;
     arrivals.push(count);

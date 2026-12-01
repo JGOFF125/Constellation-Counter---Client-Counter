@@ -1,0 +1,9 @@
+.git
+node_modules
+.next
+.env*
+.vercel
+*.log
+demo-export.json
+coverage
+*.pem
