@@ -1,0 +1,35 @@
+name: Build Azure pilot
+
+on:
+  push:
+    branches: [tests]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: constellation_counter
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      CONSTELLATION_STANDALONE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: constellation_counter/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Package the standalone server
+        run: bash scripts/package-azure-pilot.sh "$RUNNER_TEMP/constellation-azure.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: constellation-azure
+          path: ${{ runner.temp }}/constellation-azure.zip
+          if-no-files-found: error
