@@ -16,8 +16,9 @@ I would start with option 1. If Spark is comfortable with option 2, one weekday 
 
 | Feed | What I need |
 | --- | --- |
-| People counting | Sensor or entrance label, interval start, time zone, interval length, entries and exits. Confirm if counts are available every 15 minutes. Keep hourly readings hourly until a finer feed is approved |
-| Ticket sales | Reporting date or interval, ticket category, and quantity sold. Confirm whether to use purchase date or visit date, and how refunds and family packages count |
+| SQL Server reporting view | View definition, sample rows, time zone, interval timestamp meaning, category labels and counts. Brian plans to provide 15-minute intervals with the categories already assigned |
+| Traf-Sys counts | Same-day sample if available, with entrance label, timestamp, interval length, entries and exits. Keep the source interval when mapping portal or API data |
+| Ticket categories | Confirm which date the categories report against and what each category counts. The demo uses paid admissions, comp admissions and memberships until the sample confirms the labels |
 | Admission scans | Date or interval and count, if available. Keep this separate from ticket sales and door crossings |
 | Occupancy | Opening count or agreed zero baseline, which entrances to include, and how to identify missing readings. Show missing data separately from a confirmed zero |
 
@@ -31,10 +32,20 @@ A fake sample or column list is enough to design the mapping. The prototype's JS
 4. Ask which source provides each metric and what Spark would use to check our totals.
 5. Agree on who can confirm the data shape, Azure network path, and application access.
 
-## What I would build next
+## After the December 2 review
 
-1. Map a fake or redacted sample to the dashboard contract and test opening occupancy, missing intervals, refunds, and a known daily total.
-2. Try the container in a Spark-approved Azure environment. Confirm if App Service can use an existing plan and approved private network path for SQL Server. Ask whether user access should be restricted through their Microsoft Entra tenant and which groups need access.
-3. Add the read-only SQL Server and Traf-Sys connections after Spark approves the query and network path. Keep credentials on the host. Have Spark verify that a signed-out request cannot read live reports.
+Brian plans to share the SQL view definition and a busy weekend sample, hopefully by lunchtime on December 3. He’ll also try to get entry and exit counts for the same day. The Traf-Sys portal export may have a different format from the live API. The credentials are pending paperwork.
+
+1. Show the newest visitor-flow interval first. Show all categories present in the report and keep scans as their own count.
+2. Map the SQL sample to the dashboard contract once it arrives. Compare category totals with the view output. For a same-day sensor sample, check timestamps, missing readings, opening occupancy and daily in/out totals separately.
+3. Try the synthetic app in a Spark-approved Azure environment. Check staff sign-in, access to data routes, and the approved network path before connecting any live source.
+4. Add the read-only SQL Server and Traf-Sys connections once access is approved. Keep credentials on the host and verify that a signed-out request cannot read live reports.
+
+## Microsoft hosting recommendation
+
+| Option | Fit for this app |
+| --- | --- |
+| Azure Static Web Apps | Worth a synthetic trial if Spark wants to try the free tier. The dashboard calls dynamic Next.js report routes, so it needs hybrid hosting. Microsoft lists hybrid Next.js support as preview. Confirm support for the exact app version and Spark’s SQL network path before choosing it for a pilot. [Next.js support](https://learn.microsoft.com/en-us/azure/static-web-apps/nextjs) |
+| Azure App Service for Linux | Start here for the private pilot if Spark has a suitable plan. The existing standalone build has a Linux container recipe. App Service supports Entra sign-in and outbound networking options such as VNet integration or Hybrid Connections. Spark IT can confirm what fits its SQL Server setup. [Authentication](https://learn.microsoft.com/en-us/azure/app-service/app-service-authentication-overview) · [Networking](https://learn.microsoft.com/en-us/azure/app-service/networking-features) |
 
 References are available in [the app README](../README.md).

@@ -21,7 +21,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
   const busiest = report.records.reduce<DemoReport["records"][number] | undefined>(
     (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
   );
-  const rows = full ? report.records : report.records.slice(-8);
+  const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
 
   return (
     <FeaturePanel
@@ -44,7 +44,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
           ))}
         </tbody>
       </table>
-      {!full && rows.length > 0 && <p className="muted">Showing up to eight recent intervals</p>}
+      {!full && rows.length > 0 && <p className="muted">Showing up to eight intervals, newest first</p>}
     </FeaturePanel>
   );
 }
@@ -53,20 +53,20 @@ function TicketPanel({ report }: { report: DemoReport }) {
   return (
     <FeaturePanel
       eyebrow="Admissions"
-      title="Tickets by type"
-      description={`${formatCount(report.tickets.sold)} tickets sold · ${formatCount(report.tickets.admissionScans)} admission scans`}
+      title="Tickets by category"
+      description={`${formatCount(report.tickets.sold)} across categories · ${formatCount(report.tickets.admissionScans)} admission scans`}
     >
       <table className="report-table">
-        <thead><tr><th scope="col">Ticket type</th><th scope="col">Sold</th></tr></thead>
+        <thead><tr><th scope="col">Category</th><th scope="col">Count</th></tr></thead>
         <tbody>
           {report.tickets.byType.map((row) => (
             <tr key={row.type}><th scope="row">{row.type}</th><td>{formatCount(row.sold)}</td></tr>
           ))}
+          {report.tickets.byType.length === 0 && (
+            <tr><td colSpan={2}>No ticket categories reported</td></tr>
+          )}
         </tbody>
       </table>
-      <p className="muted">
-        A family package counts as one sale. Scans also include admissions such as members and school groups
-      </p>
     </FeaturePanel>
   );
 }
@@ -127,7 +127,7 @@ export default function DashboardShell() {
       : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside", symbol: "◎" },
     { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings", symbol: "↘" },
     { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings", symbol: "↗" },
-    { label: "Tickets sold", value: report.tickets.sold, detail: "All sales categories", symbol: "▤" },
+    { label: "Ticket category total", value: report.tickets.sold, detail: "Counts across all categories", symbol: "▤" },
   ] : [];
 
   return (
@@ -179,7 +179,7 @@ export default function DashboardShell() {
 
         <div className="demo-notice" role="note">
           <span className="notice-icon" aria-hidden="true">i</span>
-          <p><strong>Demo data</strong><span>Simulated entrance readings, ticket sales and admission scans</span></p>
+          <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
         </div>
 
         {dailyReport && (

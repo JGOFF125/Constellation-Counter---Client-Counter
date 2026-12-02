@@ -59,12 +59,10 @@ export function makeDemoReport(date: string) {
   // I use Spark's annual attendance to set the overall scale
   const admissions = (weekend ? 1450 : 970) + (seed * 73 % 301) - 150;
   const repeatEntries = Math.round(admissions * 0.06);
-  const admissionsByType = [
-    { type: "Adult", sold: Math.floor(admissions * 0.32) },
-    { type: "Child", sold: Math.floor(admissions * 0.22) },
-    { type: "Student", sold: Math.floor(admissions * 0.04) },
-    { type: "Senior", sold: Math.floor(admissions * 0.06) },
-    { type: "Family package", sold: Math.floor(admissions * 0.035) },
+  const ticketCategories = [
+    { type: "Paid admissions", sold: Math.floor(admissions * 0.72) },
+    { type: "Comp admissions", sold: Math.floor(admissions * 0.05) },
+    { type: "Memberships", sold: Math.floor(admissions * 0.19) },
   ];
 
   const arrivals: number[] = [];
@@ -122,8 +120,8 @@ export function makeDemoReport(date: string) {
       estimatedOccupancyAtClose: occupancy,
     },
     tickets: {
-      sold: admissionsByType.reduce((sum, item) => sum + item.sold, 0),
-      byType: admissionsByType,
+      sold: ticketCategories.reduce((sum, item) => sum + item.sold, 0),
+      byType: ticketCategories,
       admissionScans: admissions,
     },
     records,
