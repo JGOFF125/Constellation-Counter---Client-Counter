@@ -85,10 +85,8 @@ export default function LoginPage() {
           </form>
           <div className="login-help">
             <strong>Demo account</strong>
-            <br />
-            test@example.com / password123
-            <br />
-            Local testing only \ Real authentication is not connected yet
+            <span>test@example.com / password123</span>
+            <span>For testing the prototype</span>
           </div>
         </div>
       </section>

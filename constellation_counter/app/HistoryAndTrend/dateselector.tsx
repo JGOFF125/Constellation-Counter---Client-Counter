@@ -10,7 +10,7 @@ export function SelectDate({
   onChange: (date: string) => void;
 }) {
   return (
-    <div className="history-selector report-date">
+    <div className="report-date">
       <label htmlFor="history-date">Report date · Calgary time</label>
       <input
         id="history-date"

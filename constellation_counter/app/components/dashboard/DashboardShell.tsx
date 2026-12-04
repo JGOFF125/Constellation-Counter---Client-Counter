@@ -37,6 +37,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
           <tr><th scope="col">From</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Est. inside</th></tr>
         </thead>
         <tbody>
+          {rows.length === 0 && <tr><td colSpan={4}>Waiting for the first 15-minute reading</td></tr>}
           {rows.map((row) => (
             <tr key={row.startsAt}>
               <th scope="row"><time dateTime={row.startsAt}>{row.time}</time></th>
@@ -108,11 +109,11 @@ export default function DashboardShell() {
 
   const metrics = report ? [
     replaying
-      ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time", symbol: "◎" }
-      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside", symbol: "◎" },
-    { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings", symbol: "↘" },
-    { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings", symbol: "↗" },
-    { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups", symbol: "▤" },
+      ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
+      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
+    { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings" },
+    { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings" },
+    { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups" },
   ] : [];
 
   return (
@@ -130,7 +131,6 @@ export default function DashboardShell() {
                 onClick={() => setView(item.id)}
               >
                 {item.label}
-                <span className="nav-arrow" aria-hidden="true">↗</span>
               </button>
             ))}
           </nav>
@@ -148,7 +148,7 @@ export default function DashboardShell() {
             <h1>{active.title}</h1>
           </div>
           {sparkDay ? (
-            <div className="history-selector report-date">
+            <div className="report-date">
               <label htmlFor="spark-report-date">Spark report date</label>
               <select id="spark-report-date" value={sparkDate} onChange={(event) => setSparkDate(event.target.value)}>
                 {sparkDays.map(({ date }) => <option key={date} value={date}>{date}</option>)}
@@ -207,7 +207,7 @@ export default function DashboardShell() {
               <div className="metrics-grid">
                 {metrics.map((metric) => (
                   <section className="metric-card" key={metric.label}>
-                    <div className="metric-top"><h3>{metric.label}</h3><span aria-hidden="true">{metric.symbol}</span></div>
+                    <h3>{metric.label}</h3>
                     <p className="metric-value">{formatCount(metric.value)}</p>
                     <p className="metric-detail">{metric.detail}</p>
                   </section>
