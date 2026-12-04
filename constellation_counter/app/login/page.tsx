@@ -37,7 +37,7 @@ export default function LoginPage() {
   return (
     <div className="login-page">
       <section className="login-story" aria-label="About Constellation Counter">
-        <SparkBrand className="story-star" />
+        <SparkBrand variant="wordmark" className="login-logo" />
         <p className="eyebrow">CONSTELLATION COUNTER</p>
         <h1>
           More insight
