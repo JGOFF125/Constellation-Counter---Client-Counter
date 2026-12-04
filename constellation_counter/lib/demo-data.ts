@@ -1,3 +1,4 @@
+import { makeDemoTicketScans } from "./demo-ticket-scans.ts";
 import footfall from "../data/melbourne-footfall.json" with { type: "json" };
 
 export const timeZone = "America/Edmonton";
@@ -125,6 +126,7 @@ export function makeDemoReport(date: string) {
       admissionScans: admissions,
     },
     records,
+    ticketScans: makeDemoTicketScans(date, records),
   };
 }
 

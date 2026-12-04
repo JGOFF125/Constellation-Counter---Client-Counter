@@ -88,7 +88,7 @@ Omit `date` to request the latest completed day available in the selected demo s
 
 ### Simulated live view
 
-In the dashboard, choose a report date and select **Play simulated day**. The replay starts at opening and advances five simulated minutes every second. Occupancy, entries, exits, sales and the current 15-minute interval update as it runs. Ticket activity within a day is simulated using the arrival curve. At closing, totals match the completed report exactly. **Back to daily report** restores all historical figures for the chosen date.
+In the dashboard, choose a report date and select **Play simulated day**. The replay starts at opening and advances five simulated minutes every second. Occupancy, entries, exits, and ticket scans update when each 15-minute interval completes. The eleven ticket report groups have their own synthetic scan patterns. Ticket Sales shows the group totals and the interval breakdown without a CSV. At closing, totals match the completed report exactly. **Back to daily report** restores all historical figures for the chosen date.
 
 The replay runs from the existing report in the browser. It makes no live vendor requests and requires no scheduled server jobs or Firestore writes. Keep the report format stable as we add separate Traf-Sys and SQL Server data providers. The hosting decision can remain separate from those providers.
 
@@ -120,7 +120,7 @@ Use synthetic fixtures only. This export mode is for testing the mapping and rep
 
 ### Check a Spark ticket scan export
 
-Open **Dashboard → Ticket sales → Ticket scans from CSV** and choose the approved Spark export from your computer. The parser uses `ScanTime` as the start of the interval, groups rows by `ReportGroup`, and sums `Qty`. Use the CSV report date picker to see daily totals and open the 15-minute breakdown for the individual intervals. Times are shown as exported. The imported counts are ticket scans and stay separate from the simulated sales and door sensors.
+Open **Dashboard → Ticket sales → Import ticket scans** and choose the approved Spark export from your computer. The parser uses `ScanTime` as the start of the interval, groups rows by `ReportGroup`, and sums `Qty`. Use the Spark report date picker to see daily totals and open the 15-minute breakdown for the individual intervals. Times are shown as exported. The imported counts are ticket scans and stay separate from the simulated sales and door sensors.
 
 The file is read in browser memory. It does not go to the demo API or Firestore. Keep the export outside the repository and use a synthetic export when testing publicly.
 
@@ -129,7 +129,7 @@ The file is read in browser memory. It does not go to the demo API or Firestore.
 The dashboard and API share their report source in `lib/demo-report-store.ts`. Keep the existing version 1 report response when replacing the source for the internal deployment.
 
 - **People counters.** Get a redacted Traf-Sys response and confirm the reporting grain and timezone. The supplied service describes hourly counts. Preserve hourly counts until a finer-grained source is available. Any estimated 15-minute distribution would need labeling.
-- **Ticket scans.** The approved reporting-view shape includes `ScanTime`, `AccessCode`, `AccessCodeName`, `ReportGroup`, and `Qty`. For the live pilot, use a server-side, read-only connection. Refresh a shared cache once every 15 minutes so dashboard traffic can read the cached report. Keep connection values in the host configuration.
+- **Ticket scans.** The simulator generates rows with `ScanTime`, `AccessCode`, `AccessCodeName`, `ReportGroup`, and `Qty`. The same grouping function handles CSV rows and produces the `ticketScans` section of the demo report. The existing `tickets` fields stay available to version 1 API callers. For the live pilot, use a server-side, read-only connection. Refresh a shared cache once every 15 minutes so dashboard traffic can read the cached report. Keep connection values in the host configuration.
 - **Hosting and access.** The demo uses the normal Node build and start commands. Choose the Microsoft host together based on access to SQL Server and Traf-Sys, operating cost, and maintenance. Before connecting real data, protect the dashboard and its data routes with Spark-approved Microsoft sign-in, roles and network access. The current demo login and API key do not replace that work.
 
 ### Microsoft hosting trial

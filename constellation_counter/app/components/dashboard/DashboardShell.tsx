@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
-import type { SparkUsageDay } from "@/lib/spark-usage";
+import type { SparkUsageDay } from "@/lib/spark-usage-report";
 import FeaturePanel from "./FeaturePanel";
 import SparkTicketScans from "./SparkTicketScans";
+import TicketScanReport from "./TicketScanReport";
 import SparkBrand from "../SparkBrand";
 
 type View = "overview" | "attendance" | "tickets";
@@ -51,28 +52,6 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
   );
 }
 
-function TicketPanel({ report }: { report: DemoReport }) {
-  return (
-    <FeaturePanel
-      eyebrow="Admissions"
-      title="Tickets by category"
-      description={`${formatCount(report.tickets.sold)} across categories · ${formatCount(report.tickets.admissionScans)} admission scans`}
-    >
-      <table className="report-table">
-        <thead><tr><th scope="col">Category</th><th scope="col">Count</th></tr></thead>
-        <tbody>
-          {report.tickets.byType.map((row) => (
-            <tr key={row.type}><th scope="row">{row.type}</th><td>{formatCount(row.sold)}</td></tr>
-          ))}
-          {report.tickets.byType.length === 0 && (
-            <tr><td colSpan={2}>No ticket categories reported</td></tr>
-          )}
-        </tbody>
-      </table>
-    </FeaturePanel>
-  );
-}
-
 export default function DashboardShell() {
   const [view, setView] = useState<View>("overview");
   const [date, setDate] = useState("");
@@ -88,6 +67,7 @@ export default function DashboardShell() {
   const duration = dailyReport ? replayDuration(dailyReport) : 0;
   const replaying = replayStart !== null;
   const report = dailyReport && replaying ? replayReport(dailyReport, elapsed) : dailyReport;
+  const ticketScans = sparkDay ?? report?.ticketScans;
 
   useEffect(() => {
     if (replayStart === null || !duration) return;
@@ -132,7 +112,7 @@ export default function DashboardShell() {
       : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside", symbol: "◎" },
     { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings", symbol: "↘" },
     { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings", symbol: "↗" },
-    { label: "Ticket category total", value: report.tickets.sold, detail: "Counts across all categories", symbol: "▤" },
+    { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups", symbol: "▤" },
   ] : [];
 
   return (
@@ -213,7 +193,7 @@ export default function DashboardShell() {
               <p>
                 <strong>{replayClock(dailyReport, elapsed)} Calgary time</strong>
                 {" · "}
-                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second"}
+                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second · Reports update every 15 minutes"}
               </p>
             )}
           </div>
@@ -233,13 +213,13 @@ export default function DashboardShell() {
                   </section>
                 ))}
               </div>
-              <div className="overview-panels"><AttendancePanel report={report} full={false} /><TicketPanel report={report} /></div>
+              <div className="overview-panels"><AttendancePanel report={report} full={false} /><TicketScanReport day={report.ticketScans} /></div>
             </>
           )}
           {report && view === "attendance" && <AttendancePanel report={report} full />}
           {view === "tickets" && (
             <>
-              {report && !sparkDay && <TicketPanel report={report} />}
+              {ticketScans && <TicketScanReport day={ticketScans} breakdown />}
               <SparkTicketScans day={sparkDay} onOpen={(days) => {
                 setSparkDays(days);
                 setSparkDate(days[0]?.date ?? "");
