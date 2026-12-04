@@ -30,7 +30,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
       title="Visitor flow"
       description={busiest ? `15-minute readings · Busiest arrival interval started at ${busiest.time}` : "Readings appear as the replay advances"}
     >
-      <table className="report-table">
+      <table className="report-table report-table--attendance">
         <thead>
           <tr><th scope="col">From</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Est. inside</th></tr>
         </thead>

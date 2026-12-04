@@ -51,11 +51,11 @@ export default function SparkTicketScans() {
           </label>
         )}
       </div>
-      {loading && <p role="status">Reading Spark CSV…</p>}
-      {error && <p role="alert">{error}</p>}
+      {loading && <p className="spark-export-status" role="status">Reading Spark CSV…</p>}
+      {error && <p className="spark-export-status" role="alert">{error}</p>}
       {day && (
         <>
-          <p role="status"><strong>{formatCount(day.scans)} ticket scans</strong> on {day.date}</p>
+          <p className="spark-export-status" role="status"><strong>{formatCount(day.scans)} ticket scans</strong> on {day.date}</p>
           <table className="report-table" aria-label="Daily scans by report group">
             <thead><tr><th scope="col">Report group</th><th scope="col">Scans</th></tr></thead>
             <tbody>
@@ -66,7 +66,7 @@ export default function SparkTicketScans() {
           </table>
           <details className="spark-export-intervals">
             <summary>15-minute breakdown</summary>
-            <table className="report-table" aria-label="15-minute scans by report group">
+            <table className="report-table report-table--scan-intervals" aria-label="15-minute scans by report group">
               <thead><tr><th scope="col">Interval starts</th><th scope="col">Report group</th><th scope="col">Scans</th></tr></thead>
               <tbody>
                 {day.intervals.flatMap(({ time, groups }) => groups.map(({ group, scans }) => (
