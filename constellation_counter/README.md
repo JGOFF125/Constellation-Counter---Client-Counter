@@ -118,12 +118,18 @@ Use an absolute path outside the app's public folder. The file is reread on each
 
 Use synthetic fixtures only. This export mode is for testing the mapping and report contract, and its data is visible through the demo endpoint.
 
+### Check a Spark ticket scan export
+
+Open **Dashboard → Ticket sales → Ticket scans from CSV** and choose the approved Spark export from your computer. The parser uses `ScanTime` as the start of the interval, groups rows by `ReportGroup`, and sums `Qty`. Use the CSV report date picker to see daily totals and open the 15-minute breakdown for the individual intervals. Times are shown as exported. The imported counts are ticket scans and stay separate from the simulated sales and door sensors.
+
+The file is read in browser memory. It does not go to the demo API or Firestore. Keep the export outside the repository and use a synthetic export when testing publicly.
+
 ### Live integration handoff
 
 The dashboard and API share their report source in `lib/demo-report-store.ts`. Keep the existing version 1 report response when replacing the source for the internal deployment.
 
 - **People counters.** Get a redacted Traf-Sys response and confirm the reporting grain and timezone. The supplied service describes hourly counts. Preserve hourly counts until a finer-grained source is available. Any estimated 15-minute distribution would need labeling.
-- **Ticket sales.** Get a redacted SQL Server schema or aggregate extract that identifies sales, ticket types, and admission scans. Spark can then configure a server-side SQL-authenticated connection with read-only access to the approved views. Keep the connection values in the host's secret configuration.
+- **Ticket scans.** The approved reporting-view shape includes `ScanTime`, `AccessCode`, `AccessCodeName`, `ReportGroup`, and `Qty`. For the live pilot, use a server-side, read-only connection. Refresh a shared cache once every 15 minutes so dashboard traffic can read the cached report. Keep connection values in the host configuration.
 - **Hosting and access.** The demo uses the normal Node build and start commands. Choose the Microsoft host together based on access to SQL Server and Traf-Sys, operating cost, and maintenance. Before connecting real data, protect the dashboard and its data routes with Spark-approved Microsoft sign-in, roles and network access. The current demo login and API key do not replace that work.
 
 ### Microsoft hosting trial

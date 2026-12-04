@@ -5,6 +5,7 @@ import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
 import FeaturePanel from "./FeaturePanel";
+import SparkTicketScans from "./SparkTicketScans";
 import SparkBrand from "../SparkBrand";
 
 type View = "overview" | "attendance" | "tickets";
@@ -221,7 +222,12 @@ export default function DashboardShell() {
             </>
           )}
           {report && view === "attendance" && <AttendancePanel report={report} full />}
-          {report && view === "tickets" && <TicketPanel report={report} />}
+          {view === "tickets" && (
+            <>
+              {report && <TicketPanel report={report} />}
+              <SparkTicketScans />
+            </>
+          )}
         </div>
       </div>
     </div>

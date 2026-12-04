@@ -826,6 +826,39 @@ h1 {
   margin-top: 0.75rem;
 }
 
+.spark-export-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.spark-export-controls label span {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.spark-export-controls input {
+  max-width: 100%;
+}
+
+.spark-export-controls select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: white;
+}
+
+.spark-export-intervals {
+  margin-top: 1rem;
+}
+
+.spark-export-intervals summary {
+  cursor: pointer;
+}
+
 .replay-controls {
   display: flex;
   flex-wrap: wrap;
