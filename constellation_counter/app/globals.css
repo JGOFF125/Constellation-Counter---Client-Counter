@@ -779,7 +779,7 @@ h1 {
   font-weight: 600;
   margin-bottom: 8px;
 }
-.history-selector input {
+.history-selector :is(input, select) {
   max-width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -865,17 +865,17 @@ h1 {
   max-width: 100%;
 }
 
-.spark-export-controls select,
+.spark-export-controls button,
 .spark-export-controls input::file-selector-button {
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 0.4rem;
   background: white;
+  cursor: pointer;
 }
 
 .spark-export-controls input::file-selector-button {
   margin-inline-end: 0.5rem;
-  cursor: pointer;
 }
 
 .spark-export-status {

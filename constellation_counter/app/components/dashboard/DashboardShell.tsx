@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
+import type { SparkUsageDay } from "@/lib/spark-usage";
 import FeaturePanel from "./FeaturePanel";
 import SparkTicketScans from "./SparkTicketScans";
 import SparkBrand from "../SparkBrand";
@@ -81,6 +82,9 @@ export default function DashboardShell() {
   const [loading, setLoading] = useState(true);
   const [replayStart, setReplayStart] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [sparkDays, setSparkDays] = useState<SparkUsageDay[]>([]);
+  const [sparkDate, setSparkDate] = useState("");
+  const sparkDay = view === "tickets" ? sparkDays.find((day) => day.date === sparkDate) : undefined;
   const duration = dailyReport ? replayDuration(dailyReport) : 0;
   const replaying = replayStart !== null;
   const report = dailyReport && replaying ? replayReport(dailyReport, elapsed) : dailyReport;
@@ -163,7 +167,14 @@ export default function DashboardShell() {
             <p className="eyebrow">TELUS SPARK · VISITOR INSIGHTS</p>
             <h1>{active.title}</h1>
           </div>
-          <SelectDate
+          {sparkDay ? (
+            <div className="history-selector report-date">
+              <label htmlFor="spark-report-date">Spark report date</label>
+              <select id="spark-report-date" value={sparkDate} onChange={(event) => setSparkDate(event.target.value)}>
+                {sparkDays.map(({ date }) => <option key={date} value={date}>{date}</option>)}
+              </select>
+            </div>
+          ) : <SelectDate
             value={date || latest}
             latest={latest}
             onChange={(nextDate) => {
@@ -175,15 +186,19 @@ export default function DashboardShell() {
               setLoading(true);
               setDate(nextDate);
             }}
-          />
+          />}
         </div>
 
         <div className="demo-notice" role="note">
           <span className="notice-icon" aria-hidden="true">i</span>
-          <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
+          {sparkDay ? (
+            <p><strong>Spark export</strong><span>Recorded ticket scans from the CSV you opened</span></p>
+          ) : (
+            <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
+          )}
         </div>
 
-        {dailyReport && (
+        {dailyReport && !sparkDay && (
           <div className="replay-controls">
             <button
               type="button"
@@ -204,9 +219,9 @@ export default function DashboardShell() {
           </div>
         )}
 
-        <div id="view-content" className="view-content" aria-busy={loading}>
-          {loading && <p role="status">Loading report…</p>}
-          {error && <p role="alert">{error}</p>}
+        <div id="view-content" className="view-content" aria-busy={loading && !sparkDay}>
+          {!sparkDay && loading && <p role="status">Loading report…</p>}
+          {!sparkDay && error && <p role="alert">{error}</p>}
           {report && view === "overview" && (
             <>
               <div className="metrics-grid">
@@ -224,8 +239,11 @@ export default function DashboardShell() {
           {report && view === "attendance" && <AttendancePanel report={report} full />}
           {view === "tickets" && (
             <>
-              {report && <TicketPanel report={report} />}
-              <SparkTicketScans />
+              {report && !sparkDay && <TicketPanel report={report} />}
+              <SparkTicketScans day={sparkDay} onOpen={(days) => {
+                setSparkDays(days);
+                setSparkDate(days[0]?.date ?? "");
+              }} />
             </>
           )}
         </div>
