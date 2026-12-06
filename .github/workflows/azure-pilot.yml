@@ -28,6 +28,34 @@ jobs:
       - run: npm run build
       - name: Package the standalone server
         run: bash scripts/package-azure-pilot.sh "$RUNNER_TEMP/constellation-azure.zip"
+      - name: Smoke-test the deployment ZIP
+        env:
+          DEMO_STORE: generated
+          HOSTNAME: "127.0.0.1"
+          PORT: "3000"
+        run: |
+          unzip -q "$RUNNER_TEMP/constellation-azure.zip" -d "$RUNNER_TEMP/azure-smoke"
+          cd "$RUNNER_TEMP/azure-smoke"
+          test -d .next/static
+          node server.js > "$RUNNER_TEMP/azure-smoke.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/azure-smoke.log"' EXIT
+          base_url="http://$HOSTNAME:$PORT"
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 "$base_url/login" -o /dev/null
+          curl --fail --silent --show-error --max-time 10 "$base_url/dashboard" -o /dev/null
+          curl --fail --silent --show-error --max-time 10 "$base_url/brand/telus-spark-reference.png" -o /dev/null
+          curl --fail --silent --show-error --max-time 10 "$base_url/api/demo/report?date=2026-01-15" -o report.json
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const report = JSON.parse(readFileSync("report.json", "utf8"));
+          assert.equal(report.source, "synthetic");
+          assert.equal(report.date, "2026-01-15");
+          assert.equal(report.intervalMinutes, 15);
+          assert.equal(report.records.length, 28);
+          assert.equal(report.ticketScans.groups.length, 11);
+          console.log("Verified 28 synthetic intervals and 11 ticket groups.");
+          JS
       - uses: actions/upload-artifact@v4
         with:
           name: constellation-azure
