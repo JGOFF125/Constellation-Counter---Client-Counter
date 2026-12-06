@@ -1,4 +1,5 @@
 import type { DemoReport } from "./demo-data";
+import { sparkUsageDay } from "./spark-usage-report";
 
 export function replayDuration(report: DemoReport) {
   return report.records.length * report.intervalMinutes;
@@ -8,24 +9,16 @@ export function replayReport(report: DemoReport, elapsedMinutes: number): DemoRe
   const elapsed = Math.max(0, Math.min(elapsedMinutes, replayDuration(report)));
   if (elapsed === replayDuration(report)) return report;
 
-  let entrants = 0;
-  let exits = 0;
-  const records: DemoReport["records"] = [];
-  for (const record of report.records) {
-    const minutes = elapsed - records.length * report.intervalMinutes;
-    if (minutes <= 0) break;
-    const fraction = Math.min(1, minutes / report.intervalMinutes);
-    const intervalEntrants = Math.round(record.entrants * fraction);
-    const intervalExits = Math.round(record.exits * fraction);
-    entrants += intervalEntrants;
-    exits += intervalExits;
-    records.push({
-      ...record,
-      entrants: intervalEntrants,
-      exits: intervalExits,
-      occupancy: entrants - exits,
-    });
-  }
+  const intervals = Math.floor(elapsed / report.intervalMinutes);
+  const records = report.records.slice(0, intervals);
+  const entrants = records.reduce((sum, row) => sum + row.entrants, 0);
+  const exits = records.reduce((sum, row) => sum + row.exits, 0);
+  const lastTime = records.at(-1)?.time;
+  const ticketScans = sparkUsageDay(
+    report.date,
+    lastTime ? report.ticketScans.intervals.filter(({ time }) => time <= lastTime) : [],
+    report.ticketScans.groups.map(({ group }) => group),
+  );
 
   const progress = report.summary.entrants ? entrants / report.summary.entrants : 0;
   const byType = report.tickets.byType.map((item) => ({
@@ -36,6 +29,7 @@ export function replayReport(report: DemoReport, elapsedMinutes: number): DemoRe
   return {
     ...report,
     records,
+    ticketScans,
     summary: {
       entrants,
       exits,

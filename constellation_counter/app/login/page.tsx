@@ -37,7 +37,7 @@ export default function LoginPage() {
   return (
     <div className="login-page">
       <section className="login-story" aria-label="About Constellation Counter">
-        <SparkBrand className="story-star" />
+        <SparkBrand variant="wordmark" className="login-logo" />
         <p className="eyebrow">CONSTELLATION COUNTER</p>
         <h1>
           More insight
@@ -85,10 +85,8 @@ export default function LoginPage() {
           </form>
           <div className="login-help">
             <strong>Demo account</strong>
-            <br />
-            test@example.com / password123
-            <br />
-            Local testing only \ Real authentication is not connected yet
+            <span>test@example.com / password123</span>
+            <span>For testing the prototype</span>
           </div>
         </div>
       </section>

@@ -25,7 +25,7 @@ export default function Navbar() {
           Prototype
         </span>
         <Link className="account-link" href="/login">
-          Demo login <span aria-hidden="true">↗</span>
+          Demo login
         </Link>
       </div>
     </header>

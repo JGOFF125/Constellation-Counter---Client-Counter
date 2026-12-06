@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
+import type { SparkUsageDay } from "@/lib/spark-usage-report";
 import FeaturePanel from "./FeaturePanel";
+import SparkTicketScans from "./SparkTicketScans";
+import TicketScanReport from "./TicketScanReport";
 import SparkBrand from "../SparkBrand";
 
 type View = "overview" | "attendance" | "tickets";
@@ -29,11 +32,12 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
       title="Visitor flow"
       description={busiest ? `15-minute readings · Busiest arrival interval started at ${busiest.time}` : "Readings appear as the replay advances"}
     >
-      <table className="report-table">
+      <table className="report-table report-table--attendance">
         <thead>
           <tr><th scope="col">From</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Est. inside</th></tr>
         </thead>
         <tbody>
+          {rows.length === 0 && <tr><td colSpan={4}>Waiting for the first 15-minute reading</td></tr>}
           {rows.map((row) => (
             <tr key={row.startsAt}>
               <th scope="row"><time dateTime={row.startsAt}>{row.time}</time></th>
@@ -49,28 +53,6 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
   );
 }
 
-function TicketPanel({ report }: { report: DemoReport }) {
-  return (
-    <FeaturePanel
-      eyebrow="Admissions"
-      title="Tickets by category"
-      description={`${formatCount(report.tickets.sold)} across categories · ${formatCount(report.tickets.admissionScans)} admission scans`}
-    >
-      <table className="report-table">
-        <thead><tr><th scope="col">Category</th><th scope="col">Count</th></tr></thead>
-        <tbody>
-          {report.tickets.byType.map((row) => (
-            <tr key={row.type}><th scope="row">{row.type}</th><td>{formatCount(row.sold)}</td></tr>
-          ))}
-          {report.tickets.byType.length === 0 && (
-            <tr><td colSpan={2}>No ticket categories reported</td></tr>
-          )}
-        </tbody>
-      </table>
-    </FeaturePanel>
-  );
-}
-
 export default function DashboardShell() {
   const [view, setView] = useState<View>("overview");
   const [date, setDate] = useState("");
@@ -80,9 +62,13 @@ export default function DashboardShell() {
   const [loading, setLoading] = useState(true);
   const [replayStart, setReplayStart] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [sparkDays, setSparkDays] = useState<SparkUsageDay[]>([]);
+  const [sparkDate, setSparkDate] = useState("");
+  const sparkDay = view === "tickets" ? sparkDays.find((day) => day.date === sparkDate) : undefined;
   const duration = dailyReport ? replayDuration(dailyReport) : 0;
   const replaying = replayStart !== null;
   const report = dailyReport && replaying ? replayReport(dailyReport, elapsed) : dailyReport;
+  const ticketScans = sparkDay ?? report?.ticketScans;
 
   useEffect(() => {
     if (replayStart === null || !duration) return;
@@ -123,11 +109,11 @@ export default function DashboardShell() {
 
   const metrics = report ? [
     replaying
-      ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time", symbol: "◎" }
-      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside", symbol: "◎" },
-    { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings", symbol: "↘" },
-    { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings", symbol: "↗" },
-    { label: "Ticket category total", value: report.tickets.sold, detail: "Counts across all categories", symbol: "▤" },
+      ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
+      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
+    { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings" },
+    { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings" },
+    { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups" },
   ] : [];
 
   return (
@@ -145,7 +131,6 @@ export default function DashboardShell() {
                 onClick={() => setView(item.id)}
               >
                 {item.label}
-                <span className="nav-arrow" aria-hidden="true">↗</span>
               </button>
             ))}
           </nav>
@@ -162,7 +147,14 @@ export default function DashboardShell() {
             <p className="eyebrow">TELUS SPARK · VISITOR INSIGHTS</p>
             <h1>{active.title}</h1>
           </div>
-          <SelectDate
+          {sparkDay ? (
+            <div className="report-date">
+              <label htmlFor="spark-report-date">Spark report date</label>
+              <select id="spark-report-date" value={sparkDate} onChange={(event) => setSparkDate(event.target.value)}>
+                {sparkDays.map(({ date }) => <option key={date} value={date}>{date}</option>)}
+              </select>
+            </div>
+          ) : <SelectDate
             value={date || latest}
             latest={latest}
             onChange={(nextDate) => {
@@ -174,15 +166,19 @@ export default function DashboardShell() {
               setLoading(true);
               setDate(nextDate);
             }}
-          />
+          />}
         </div>
 
         <div className="demo-notice" role="note">
           <span className="notice-icon" aria-hidden="true">i</span>
-          <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
+          {sparkDay ? (
+            <p><strong>Spark export</strong><span>Recorded ticket scans from the CSV you opened</span></p>
+          ) : (
+            <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
+          )}
         </div>
 
-        {dailyReport && (
+        {dailyReport && !sparkDay && (
           <div className="replay-controls">
             <button
               type="button"
@@ -197,31 +193,39 @@ export default function DashboardShell() {
               <p>
                 <strong>{replayClock(dailyReport, elapsed)} Calgary time</strong>
                 {" · "}
-                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second"}
+                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second · Reports update every 15 minutes"}
               </p>
             )}
           </div>
         )}
 
-        <div id="view-content" className="view-content" aria-busy={loading}>
-          {loading && <p role="status">Loading report…</p>}
-          {error && <p role="alert">{error}</p>}
+        <div id="view-content" className="view-content" aria-busy={loading && !sparkDay}>
+          {!sparkDay && loading && <p role="status">Loading report…</p>}
+          {!sparkDay && error && <p role="alert">{error}</p>}
           {report && view === "overview" && (
             <>
               <div className="metrics-grid">
                 {metrics.map((metric) => (
                   <section className="metric-card" key={metric.label}>
-                    <div className="metric-top"><h3>{metric.label}</h3><span aria-hidden="true">{metric.symbol}</span></div>
+                    <h3>{metric.label}</h3>
                     <p className="metric-value">{formatCount(metric.value)}</p>
                     <p className="metric-detail">{metric.detail}</p>
                   </section>
                 ))}
               </div>
-              <div className="overview-panels"><AttendancePanel report={report} full={false} /><TicketPanel report={report} /></div>
+              <div className="overview-panels"><AttendancePanel report={report} full={false} /><TicketScanReport day={report.ticketScans} /></div>
             </>
           )}
           {report && view === "attendance" && <AttendancePanel report={report} full />}
-          {report && view === "tickets" && <TicketPanel report={report} />}
+          {view === "tickets" && (
+            <>
+              {ticketScans && <TicketScanReport day={ticketScans} breakdown />}
+              <SparkTicketScans day={sparkDay} onOpen={(days) => {
+                setSparkDays(days);
+                setSparkDate(days[0]?.date ?? "");
+              }} />
+            </>
+          )}
         </div>
       </div>
     </div>
