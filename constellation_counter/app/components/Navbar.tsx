@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SparkBrand from "./SparkBrand";
 
+// Dejo a la mano el tablero y el login de demo
 export default function Navbar() {
   return (
     <header className="topbar">

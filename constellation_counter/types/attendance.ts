@@ -1,4 +1,5 @@
 
+// Aquí dejo el formato de cada lectura de asistencia
 export interface AttendanceRecord {
   dateTime: string;
   date: string;

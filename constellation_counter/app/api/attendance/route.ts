@@ -17,6 +17,7 @@ const API_URL =
 export async function GET() {
   await connection();
   try {
+    // Traigo las lecturas recientes del sensor de Melbourne
     const url = new URL(API_URL);
 
     url.searchParams.set("where", "location_id=3");
@@ -42,6 +43,7 @@ export async function GET() {
       total: record.total_of_directions ?? 0,
     }));
 
+    // Sumo cada dirección para sacar el total del reporte
     const totalDirection1 = records.reduce(
       (sum, item) => sum + item.direction1,
       0

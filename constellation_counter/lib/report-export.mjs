@@ -25,6 +25,7 @@ const localDateTime = new Intl.DateTimeFormat("en-CA", {
 
 export function parseDemoExport(json) {
   const input = JSON.parse(json);
+  // Solo acepto archivos de la demo con el formato esperado
   object(input, ["version", "kind", "days"], "export envelope");
   if (input.version !== 1 || input.kind !== "synthetic-demo" ||
       !Array.isArray(input.days) || input.days.length < 1 || input.days.length > 366) {
@@ -46,6 +47,7 @@ export function parseDemoExport(json) {
     let exits = 0;
     let lastMinute;
     let lastTimestamp;
+    // Compruebo que cada lectura caiga en su cuarto de hora
     const records = day.readings.map((row) => {
       object(row, ["time", "startsAt", "entrants", "exits"], "sensor reading");
       const minute = clockMinute(row.time);
@@ -63,6 +65,7 @@ export function parseDemoExport(json) {
       }
       entrants += row.entrants;
       exits += row.exits;
+      // Freno el reporte si el conteo se va a negativo
       if (exits > entrants) throw new Error("Occupancy cannot go below zero");
       lastMinute = minute;
       lastTimestamp = +timestamp;
@@ -74,6 +77,7 @@ export function parseDemoExport(json) {
     if (!count(admissionScans) || !Array.isArray(byType) || byType.length > 100) {
       throw new Error("Invalid ticket summary");
     }
+    // Llevo la cuenta de categorías para evitar duplicados
     const categories = new Set();
     const sales = byType.map((item) => {
       object(item, ["type", "sold"], "ticket category");

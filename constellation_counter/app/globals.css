@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* Dejo aquí los colores que uso en todo el sitio */
 :root {
   --ink: #262135;
   --muted: #746e82;
@@ -121,6 +122,7 @@ summary:focus-visible {
   font-size: 12px;
   font-weight: 600;
 }
+/* Divido el tablero entre el menú y el contenido */
 .workspace {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
@@ -486,6 +488,7 @@ h1 {
   width: 100%;
   max-width: 56rem;
 }
+/* Dejo la marca y el formulario lado a lado */
 .login-page {
   min-height: calc(100vh - 88px);
   display: grid;
@@ -613,6 +616,7 @@ h1 {
     display: none;
   }
 }
+/* Apilo los paneles cuando ya no caben juntos */
 @media (max-width: 940px) {
   .overview-panels {
     grid-template-columns: minmax(0, 1fr);
@@ -813,6 +817,7 @@ h1 {
   font-size: 28px;
 }
 
+/* Dejo los números parejos para comparar las filas */
 .report-table {
   width: 100%;
   border-collapse: collapse;

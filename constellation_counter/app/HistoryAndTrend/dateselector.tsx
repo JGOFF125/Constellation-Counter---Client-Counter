@@ -1,5 +1,6 @@
 "use client";
 
+// Dejo escoger hasta el último día completo
 export function SelectDate({
   value,
   latest,

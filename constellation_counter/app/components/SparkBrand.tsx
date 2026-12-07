@@ -7,6 +7,7 @@ export default function SparkBrand({
   className = "",
   variant = "mark",
 }: SparkBrandProps) {
+  // Le doy a cada logo su propio filtro morado
   const toneId = `spark-ink-${variant}-${className || "header"}`;
 
   return (

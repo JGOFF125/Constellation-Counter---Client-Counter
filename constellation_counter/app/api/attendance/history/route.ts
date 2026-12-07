@@ -10,6 +10,7 @@ const API_URL =
 
 export async function GET(request: Request) {
   const date = new URL(request.url).searchParams.get("date") ?? "";
+  // Reviso que la fecha exista antes de pedir el historial
   const timestamp = Date.parse(`${date}T00:00:00Z`);
 
   if (
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
     if (!response.ok) throw new Error("Historical source unavailable");
 
     const data: { results: HourlyRecord[] } = await response.json();
+    // Reviso que la fuente sí me regrese una lista
     if (!Array.isArray(data.results)) throw new Error("Invalid historical response");
 
     return NextResponse.json({

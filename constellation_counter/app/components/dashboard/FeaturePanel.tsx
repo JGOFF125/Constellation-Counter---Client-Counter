@@ -8,6 +8,7 @@ type FeaturePanelProps = {
   children: ReactNode;
 };
 
+// Reuso el mismo encabezado para los paneles del tablero
 export default function FeaturePanel({
   id,
   eyebrow,

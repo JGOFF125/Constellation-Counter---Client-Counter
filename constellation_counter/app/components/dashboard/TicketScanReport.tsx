@@ -15,12 +15,14 @@ const groupNames: Readonly<Record<string, string>> = {
   SPONSOR: "Sponsor",
 };
 
+// Si llega una categoría nueva muestro su código
 function groupName(group: string) {
   return Object.hasOwn(groupNames, group) ? groupNames[group] : group;
 }
 
 const formatCount = (count: number) => count.toLocaleString("en-CA");
 
+// Activo el detalle de 15 minutos en la vista de boletos
 export default function TicketScanReport({ day, breakdown = false }: { day: SparkUsageDay; breakdown?: boolean }) {
   return (
     <FeaturePanel

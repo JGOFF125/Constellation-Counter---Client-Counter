@@ -12,6 +12,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Aquí simulo el login para probar el flujo del tablero
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -24,6 +25,7 @@ export default function LoginPage() {
     // I added a short delay for the demo login
     await new Promise((resolve) => setTimeout(resolve, 300));
 
+    // Limpio el correo antes de compararlo
     if (email.trim().toLowerCase() !== testEmail || password !== testPassword) {
       setError("Invalid Email or Password");
       setLoading(false);

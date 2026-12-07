@@ -1,3 +1,4 @@
+# Primero compilo Next con Node 24
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -7,6 +8,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
+# Al contenedor final solo le paso lo que ocupa el servidor
 FROM node:24-bookworm-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=8080

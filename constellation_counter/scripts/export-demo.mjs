@@ -10,6 +10,7 @@ const { values } = parseArgs({ options: {
 const date = values["end-date"] ?? demoDate();
 if (!isReportDate(date) || date > demoDate()) throw new Error("Choose a valid completed end date");
 
+// Armo 56 días de muestra a partir de la fecha final
 const days = Array.from({ length: 56 }, (_, index) => {
   const report = makeDemoReport(addDays(date, -index));
   return {
@@ -19,5 +20,6 @@ const days = Array.from({ length: 56 }, (_, index) => {
   };
 });
 const json = JSON.stringify({ version: 1, kind: "synthetic-demo", days }, null, 2);
+// Reviso el JSON antes de guardarlo
 parseDemoExport(json);
 await writeFile(values.output ?? "demo-export.json", json + "\n", { flag: "wx" });

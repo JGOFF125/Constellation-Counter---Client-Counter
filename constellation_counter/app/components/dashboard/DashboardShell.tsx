@@ -66,6 +66,7 @@ export default function DashboardShell() {
   const [elapsed, setElapsed] = useState(0);
   const [sparkDays, setSparkDays] = useState<SparkUsageDay[]>([]);
   const [sparkDate, setSparkDate] = useState("");
+  // Uso el CSV importado solo en la vista de boletos
   const sparkDay = view === "tickets" ? sparkDays.find((day) => day.date === sparkDate) : undefined;
   const duration = dailyReport ? replayDuration(dailyReport) : 0;
   const replaying = replayStart !== null;
@@ -163,6 +164,7 @@ export default function DashboardShell() {
             latest={latest}
             onChange={(nextDate) => {
               if (nextDate === date) return;
+              // Reinicio la simulación cuando cambio de día
               setReplayStart(null);
               setElapsed(0);
               setReport(null);

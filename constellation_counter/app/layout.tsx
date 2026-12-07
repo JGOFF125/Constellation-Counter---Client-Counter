@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   description: "TELUS Spark visitor insights prototype",
 };
 
+// Dejo la misma barra y el acceso al contenido en cada página
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {

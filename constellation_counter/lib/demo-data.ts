@@ -29,6 +29,7 @@ export function isReportDate(date: string) {
 
 function calgaryTimestamp(date: string, time: string) {
   const noon = new Date(date + "T18:00:00Z");
+  // Tomo en cuenta el horario de verano de Calgary
   const offset = new Intl.DateTimeFormat("en-US", {
     timeZone,
     timeZoneName: "longOffset",
@@ -88,6 +89,7 @@ export function makeDemoReport(date: string) {
     allocated = totalArrivals;
     arrivals.push(count);
 
+    // Reparto las salidas según cuánto dura cada visita
     const shortVisit = Math.floor(count * 0.2);
     const typicalVisit = Math.floor(count * 0.55);
     departures[Math.min(27, quarter + 4)] += shortVisit;

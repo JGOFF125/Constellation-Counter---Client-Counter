@@ -1,5 +1,6 @@
 rules_version = '2';
 
+// Dejo el acceso a los datos de demo del lado del servidor
 service cloud.firestore {
   match /databases/{database}/documents {
     // I keep direct client access locked

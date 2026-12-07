@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// Uso las reglas de Next para revisar el código
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
