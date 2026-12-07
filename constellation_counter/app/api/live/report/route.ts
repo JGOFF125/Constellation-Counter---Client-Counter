@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { isReportDate } from "@/lib/demo-data";
 import { liveDate, liveReport } from "@/lib/live-report";
 
@@ -5,6 +6,8 @@ const headers = { "Cache-Control": "private, no-store" };
 const reply = (data: unknown, status = 200) => Response.json(data, { headers, status });
 
 export async function GET(request: Request) {
+  // Leo la configuración del App Service al recibir la solicitud
+  await connection();
   if (process.env.CONSTELLATION_MODE !== "live") return reply({ message: "Live reporting is disabled" }, 404);
 
   // Solo Azure agrega este encabezado al validar la cuenta del equipo
