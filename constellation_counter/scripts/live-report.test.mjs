@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { attendanceCsv, ticketScansCsv } from "../lib/daily-report-csv.ts";
+import { makeDemoReport } from "../lib/demo-data.ts";
 import { liveDate, liveReport } from "../lib/live-report.ts";
 
 const date = "2026-07-08";
@@ -57,3 +59,15 @@ test("reports the final interval without waiting for another day", () => {
   assert.equal(final.summary.estimatedOccupancy, null);
 });
 
+
+test("exports simulated and live data separately for Excel", () => {
+  const demo = makeDemoReport(date);
+  const live = liveReport(snapshot, date, now);
+  const liveAttendance = attendanceCsv(live);
+  assert.match(liveAttendance, /"09:00".*,8,1,11,"Spark live"/);
+  assert.match(liveAttendance, /"09:15".*,4,2,13,"Spark live"/);
+  assert.match(liveAttendance, /\r\n$/);
+  assert.match(attendanceCsv(demo), /"Demo"/);
+  assert.match(ticketScansCsv(live.ticketScans, "Spark live"), /"Membership",5,"Spark live"/);
+  assert.match(ticketScansCsv(demo.ticketScans, "Demo"), /"Demo"/);
+});

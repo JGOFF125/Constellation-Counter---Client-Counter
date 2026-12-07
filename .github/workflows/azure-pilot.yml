@@ -3,7 +3,7 @@ name: Build Azure pilot
 on:
   # Corro el build en las ramas donde pruebo Azure
   push:
-    branches: [tests, "J's-Attempt", official, live-integration]
+    branches: [live-integration]
 
 permissions:
   contents: read
@@ -67,6 +67,20 @@ jobs:
           assert.equal(report.ticketScans.groups.length, 11);
           console.log("Verified 28 synthetic intervals and 11 ticket groups.");
           JS
+      - name: Verify live mode rejects signed-out requests
+        env:
+          CONSTELLATION_MODE: live
+          WEBSITE_INSTANCE_ID: smoke-test
+          HOSTNAME: "127.0.0.1"
+          PORT: "3001"
+        run: |
+          cd "$RUNNER_TEMP/azure-smoke"
+          node server.js > "$RUNNER_TEMP/azure-live-smoke.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/azure-live-smoke.log"' EXIT
+          base_url="http://$HOSTNAME:$PORT"
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 "$base_url/dashboard" -o /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base_url/api/live/report")" = 401
       - uses: actions/upload-artifact@v4
         with:
           name: constellation-azure

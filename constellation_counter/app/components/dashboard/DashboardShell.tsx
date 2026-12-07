@@ -27,14 +27,14 @@ function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; fu
   const busiest = report.records.reduce<LiveReport["records"][number] | undefined>(
     (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
   );
-  // Pongo la �ltima lectura arriba
+  // Pongo la última lectura arriba
   const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
 
   return (
     <FeaturePanel
       eyebrow="People counter"
       title="Visitor flow"
-      description={busiest ? `15-minute readings � Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
+      description={busiest ? `15-minute readings · Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
     >
       <table className="report-table report-table--attendance">
         <thead>
@@ -75,9 +75,10 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
   const liveDay = dailyReport?.source === "live" ? dailyReport : null;
   const duration = demo ? replayDuration(demo) : 0;
   const replaying = replayStart !== null;
-  const dailyReportComplete = !replaying || elapsed >= duration;
   const report = demo && replaying ? replayReport(demo, elapsed) : dailyReport;
   const ticketScans = sparkDay ?? report?.ticketScans;
+  // Exporto los datos del reporte que está abierto en el tablero
+  const exportMode = live ? "live" : replaying ? "replay" : "demo";
 
   useEffect(() => {
     if (replayStart === null || !duration) return;
@@ -168,7 +169,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
       <div className="dashboard-content">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">TELUS SPARK � VISITOR INSIGHTS</p>
+            <p className="eyebrow">TELUS SPARK · VISITOR INSIGHTS</p>
             <h1>{active.title}</h1>
           </div>
           {sparkDay ? (
@@ -183,7 +184,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
             latest={latest}
             onChange={(nextDate) => {
               if (nextDate === date) return;
-              // Reinicio la simulaci�n cuando cambio de d�a
+              // Reinicio la simulación cuando cambio de día
               setReplayStart(null);
               setElapsed(0);
               setReport(null);
@@ -205,7 +206,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
           {live ? (
             <p>
               <strong>Spark live data</strong>
-              <span>9:00 am to 4:00 pm Calgary time � 15-minute readings</span>
+              <span>9:00 am to 4:00 pm Calgary time · 15-minute readings</span>
               {liveDay && <span>Last received {calgaryTime.format(new Date(liveDay.collectedAt))} Calgary time</span>}
             </p>
           ) : sparkDay ? (
@@ -228,19 +229,19 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
                 {replaying ? "Back to daily report" : "Play simulated day"}
               </button>
             )}
-            {dailyReport && dailyReportComplete && view !== "tickets" && (
+            {report && view !== "tickets" && (
               <button
                 type="button"
-                onClick={() => downloadCsv(`attendance-${live ? "live" : "demo"}-${dailyReport.date}.csv`, attendanceCsv(dailyReport))}
+                onClick={() => downloadCsv(`attendance-${exportMode}-${report.date}.csv`, attendanceCsv(report))}
               >
                 Download attendance CSV
               </button>
             )}
-            {view === "tickets" && ticketScans && (sparkDay || dailyReportComplete) && (
+            {view !== "attendance" && ticketScans && (
               <button
                 type="button"
                 onClick={() => downloadCsv(
-                  `ticket-scans-${live ? "live" : sparkDay ? "import" : "demo"}-${ticketScans.date}.csv`,
+                  `ticket-scans-${sparkDay ? "import" : exportMode}-${ticketScans.date}.csv`,
                   ticketScansCsv(ticketScans, live ? "Spark live" : sparkDay ? "Imported CSV" : "Demo"),
                 )}
               >
@@ -250,8 +251,8 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
             {demo && !sparkDay && replaying && (
               <p>
                 <strong>{replayClock(demo, elapsed)} Calgary time</strong>
-                {" � "}
-                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second � Reports update every 15 minutes"}
+                {" · "}
+                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second · Reports update every 15 minutes"}
               </p>
             )}
           </div>

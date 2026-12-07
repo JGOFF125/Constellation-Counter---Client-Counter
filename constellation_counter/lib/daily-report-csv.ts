@@ -21,7 +21,7 @@ export function attendanceCsv(report: DemoReport | LiveReport) {
 }
 
 export function ticketScansCsv(day: SparkUsageDay, source: "Demo" | "Imported CSV" | "Spark live") {
-  // Conservo los c�digos del reporte para comparar los totales
+  // Conservo los códigos del reporte para comparar los totales
   return csv([
     ["ScanTime", "ReportGroup", "Qty", "Source"],
     ...day.intervals.flatMap(({ time, groups }) =>
@@ -29,6 +29,7 @@ export function ticketScansCsv(day: SparkUsageDay, source: "Demo" | "Imported CS
   ]);
 }
 
+// Agrego la marca UTF-8 para que Excel lea bien los acentos
 export function downloadCsv(filename: string, content: string) {
   const url = URL.createObjectURL(new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
