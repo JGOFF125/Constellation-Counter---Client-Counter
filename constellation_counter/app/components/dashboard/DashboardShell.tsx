@@ -24,6 +24,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
   const busiest = report.records.reduce<DemoReport["records"][number] | undefined>(
     (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
   );
+  // Pongo la última lectura arriba
   const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
 
   return (
@@ -54,6 +55,7 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
 }
 
 export default function DashboardShell() {
+  // Uso el mismo reporte en las tres vistas
   const [view, setView] = useState<View>("overview");
   const [date, setDate] = useState("");
   const [latest, setLatest] = useState("");
@@ -72,6 +74,7 @@ export default function DashboardShell() {
 
   useEffect(() => {
     if (replayStart === null || !duration) return;
+    // Avanzo 5 minutos por segundo
     const timer = window.setInterval(() => {
       const minutes = Math.min(duration, Math.floor((performance.now() - replayStart) / 1000) * 5);
       setElapsed(minutes);
@@ -81,6 +84,7 @@ export default function DashboardShell() {
   }, [replayStart, duration]);
 
   useEffect(() => {
+    // Cancelo la consulta anterior si cambio de fecha
     const controller = new AbortController();
 
     async function loadReport() {

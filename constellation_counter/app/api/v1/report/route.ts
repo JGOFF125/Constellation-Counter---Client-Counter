@@ -4,6 +4,7 @@ import { demoReportResponse, reportHeaders } from "@/lib/demo-report-response";
 const digest = (key: string) => createHash("sha256").update(key).digest();
 
 export async function GET(request: Request) {
+  // Pido la clave antes de devolver el reporte
   const key = process.env.CONSTELLATION_DEMO_API_KEY;
   if (!key || key.length < 32) {
     return Response.json({ message: "Demo API access is not configured" }, {

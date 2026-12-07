@@ -6,6 +6,7 @@ export const reportHeaders = { "Cache-Control": "no-store" };
 
 export async function demoReportResponse(request: Request) {
   const requestedDate = new URL(request.url).searchParams.get("date");
+  // Uso el último día completo de Calgary por defecto
   const latest = demoDate();
   const date = requestedDate ?? latest;
   if (!isReportDate(date) || date > latest) {

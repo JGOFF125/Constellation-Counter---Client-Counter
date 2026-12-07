@@ -15,6 +15,7 @@ export default function SparkTicketScans({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Leo el CSV en el navegador y lo guardo en memoria
   async function openExport(file: File) {
     setLoading(true);
     setError("");

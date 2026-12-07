@@ -11,6 +11,7 @@ app_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 staging_dir=$(mktemp -d)
 trap 'rm -rf -- "$staging_dir"' EXIT
 
+# Meto el servidor y los archivos del navegador en el ZIP
 cp -a "$app_dir/.next/standalone/." "$staging_dir/"
 cp -a "$app_dir/public" "$staging_dir/"
 cp -a "$app_dir/.next/static" "$staging_dir/.next/"

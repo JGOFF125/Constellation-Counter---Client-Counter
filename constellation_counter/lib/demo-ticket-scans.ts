@@ -17,6 +17,7 @@ const groupRates = [
 export function makeDemoTicketScans(date: string, readings: readonly { time: string }[]) {
   const day = new Date(date + "T00:00:00Z").getUTCDay();
   const weekend = day === 0 || day === 6;
+  // Uso la fecha para repetir los mismos escaneos
   let seed = Number(date.replaceAll("-", ""));
 
   const rows = readings.flatMap(({ time }) => {

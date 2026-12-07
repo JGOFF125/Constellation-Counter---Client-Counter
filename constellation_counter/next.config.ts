@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Activo standalone cuando armo el ZIP de Azure
   ...(process.env.CONSTELLATION_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   experimental: {
     agentFeedback: true,

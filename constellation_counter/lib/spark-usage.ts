@@ -10,6 +10,7 @@ export function parseSparkUsage(csv: string) {
   }
   if (!rows.length) throw new Error("This export has no ticket scan rows");
 
+  // Busco las columnas por nombre aunque cambien de orden
   const timeIndex = header.indexOf("ScanTime");
   const groupIndex = header.indexOf("ReportGroup");
   const qtyIndex = header.indexOf("Qty");

@@ -40,6 +40,7 @@ export function sparkUsageDay(
 }
 
 export function summarizeSparkUsage(rows: Iterable<Pick<SparkUsageRow, "ScanTime" | "ReportGroup" | "Qty">>) {
+  // Agrupo por día, intervalo y categoría
   const days = new Map<string, Map<string, Map<string, number>>>();
   let record = 1;
   for (const { ScanTime, ReportGroup, Qty } of rows) {

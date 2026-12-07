@@ -97,6 +97,7 @@ export function makeDemoReport(date: string) {
 
   let occupancy = 0;
   const records = [];
+  // Sumo entradas y resto salidas para ver cuántos quedan
   for (let quarter = 0; quarter < 28; quarter++) {
     const time = String(9 + Math.floor(quarter / 4)).padStart(2, "0") + ":" +
       String(quarter % 4 * 15).padStart(2, "0");

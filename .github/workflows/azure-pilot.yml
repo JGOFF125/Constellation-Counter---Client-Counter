@@ -1,6 +1,7 @@
 name: Build Azure pilot
 
 on:
+  # Corro este build cuando subo cambios a tests
   push:
     branches: [tests]
 
@@ -28,6 +29,7 @@ jobs:
       - run: npm run build
       - name: Package the standalone server
         run: bash scripts/package-azure-pilot.sh "$RUNNER_TEMP/constellation-azure.zip"
+      # Pruebo que el ZIP arranque antes de guardarlo
       - name: Smoke-test the deployment ZIP
         env:
           DEMO_STORE: generated

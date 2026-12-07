@@ -6,6 +6,7 @@ import { makeDemoTicketScans } from "./demo-ticket-scans";
 import { parseDemoExport } from "./report-export.mjs";
 
 export async function getDemoReport(date: string, exactDate: boolean): Promise<DemoReport | undefined> {
+  // En Azure uso datos generados para la demo
   switch (process.env.DEMO_STORE || "generated") {
     case "generated":
       return makeDemoReport(date);

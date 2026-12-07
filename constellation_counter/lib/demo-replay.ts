@@ -9,11 +9,13 @@ export function replayReport(report: DemoReport, elapsedMinutes: number): DemoRe
   const elapsed = Math.max(0, Math.min(elapsedMinutes, replayDuration(report)));
   if (elapsed === replayDuration(report)) return report;
 
+  // Solo cuento los bloques de 15 minutos que ya cerraron
   const intervals = Math.floor(elapsed / report.intervalMinutes);
   const records = report.records.slice(0, intervals);
   const entrants = records.reduce((sum, row) => sum + row.entrants, 0);
   const exits = records.reduce((sum, row) => sum + row.exits, 0);
   const lastTime = records.at(-1)?.time;
+  // Alineo los escaneos con el último conteo de puerta
   const ticketScans = sparkUsageDay(
     report.date,
     lastTime ? report.ticketScans.intervals.filter(({ time }) => time <= lastTime) : [],

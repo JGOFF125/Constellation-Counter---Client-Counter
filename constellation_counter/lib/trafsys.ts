@@ -9,6 +9,7 @@ export interface TrafSysHourTraffic {
   Outs: number;
 }
 
+// Armo lecturas por hora para probar el formato de Traf-Sys
 export function toTrafSysHours(report: DemoReport) {
   const hours: TrafSysHourTraffic[] = [];
   for (const record of report.records) {
