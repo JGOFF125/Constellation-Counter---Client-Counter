@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
+import type { LiveReport } from "@/lib/live-report";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
 import { attendanceCsv, downloadCsv, ticketScansCsv } from "@/lib/daily-report-csv";
 import type { SparkUsageDay } from "@/lib/spark-usage-report";
@@ -19,20 +20,21 @@ const views = [
   { id: "tickets", label: "Ticket sales", title: "Ticket sales and admissions" },
 ] as const;
 
-const formatCount = (count: number) => count.toLocaleString("en-CA");
+const formatCount = (count: number | null) => count === null ? "-" : count.toLocaleString("en-CA");
+const calgaryTime = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", timeStyle: "short" });
 
-function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }) {
-  const busiest = report.records.reduce<DemoReport["records"][number] | undefined>(
+function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; full: boolean }) {
+  const busiest = report.records.reduce<LiveReport["records"][number] | undefined>(
     (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
   );
-  // Pongo la última lectura arriba
+  // Pongo la �ltima lectura arriba
   const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
 
   return (
     <FeaturePanel
       eyebrow="People counter"
       title="Visitor flow"
-      description={busiest ? `15-minute readings · Busiest arrival interval started at ${busiest.time}` : "Readings appear as the replay advances"}
+      description={busiest ? `15-minute readings � Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
     >
       <table className="report-table report-table--attendance">
         <thead>
@@ -55,12 +57,12 @@ function AttendancePanel({ report, full }: { report: DemoReport; full: boolean }
   );
 }
 
-export default function DashboardShell() {
+export default function DashboardShell({ live = false }: { live?: boolean }) {
   // Uso el mismo reporte en las tres vistas
   const [view, setView] = useState<View>("overview");
   const [date, setDate] = useState("");
   const [latest, setLatest] = useState("");
-  const [dailyReport, setReport] = useState<DemoReport | null>(null);
+  const [dailyReport, setReport] = useState<DemoReport | LiveReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [replayStart, setReplayStart] = useState<number | null>(null);
@@ -69,10 +71,12 @@ export default function DashboardShell() {
   const [sparkDate, setSparkDate] = useState("");
   // Uso el CSV importado solo en la vista de boletos
   const sparkDay = view === "tickets" ? sparkDays.find((day) => day.date === sparkDate) : undefined;
-  const duration = dailyReport ? replayDuration(dailyReport) : 0;
+  const demo = dailyReport?.source === "synthetic" ? dailyReport : null;
+  const liveDay = dailyReport?.source === "live" ? dailyReport : null;
+  const duration = demo ? replayDuration(demo) : 0;
   const replaying = replayStart !== null;
   const dailyReportComplete = !replaying || elapsed >= duration;
-  const report = dailyReport && replaying ? replayReport(dailyReport, elapsed) : dailyReport;
+  const report = demo && replaying ? replayReport(demo, elapsed) : dailyReport;
   const ticketScans = sparkDay ?? report?.ticketScans;
 
   useEffect(() => {
@@ -90,32 +94,45 @@ export default function DashboardShell() {
     // Cancelo la consulta anterior si cambio de fecha
     const controller = new AbortController();
 
+    let next: number | undefined;
     async function loadReport() {
       try {
         const query = date ? "?" + new URLSearchParams({ date }) : "";
-        const response = await fetch("/api/demo/report" + query, { signal: controller.signal });
+        const endpoint = live ? "/api/live/report" : "/api/demo/report";
+        const response = await fetch(endpoint + query, { signal: controller.signal, cache: "no-store" });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message ?? "Unable to load the demo report");
         if (controller.signal.aborted) return;
-        setReport(data);
-        if (!date) setLatest(data.date);
+        if (live && data.latest) setLatest(data.latest);
+        if (!response.ok) throw new Error(data.message ?? "Unable to load the report");
+        setReport(live ? data.report : data);
+        setError("");
+        if (!live && !date) setLatest(data.date);
       } catch (error) {
         if (!controller.signal.aborted) {
-          setError(error instanceof Error ? error.message : "Unable to load the demo report");
+          setError(error instanceof Error ? error.message : "Unable to load the report");
         }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          // Busco datos nuevos sin volver a lanzar las consultas internas de Spark
+          if (live) next = window.setTimeout(loadReport, 60_000);
+        }
       }
     }
 
     loadReport();
-    return () => controller.abort();
-  }, [date]);
+    return () => {
+      controller.abort();
+      window.clearTimeout(next);
+    };
+  }, [date, live]);
 
   const active = views.find((item) => item.id === view)!;
 
   const metrics = report ? [
-    replaying
+    report.source === "live"
+      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: "Based on the latest complete interval and a confirmed opening count" }
+      : replaying
       ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
       : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
     { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings" },
@@ -151,7 +168,7 @@ export default function DashboardShell() {
       <div className="dashboard-content">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">TELUS SPARK · VISITOR INSIGHTS</p>
+            <p className="eyebrow">TELUS SPARK � VISITOR INSIGHTS</p>
             <h1>{active.title}</h1>
           </div>
           {sparkDay ? (
@@ -166,7 +183,7 @@ export default function DashboardShell() {
             latest={latest}
             onChange={(nextDate) => {
               if (nextDate === date) return;
-              // Reinicio la simulación cuando cambio de día
+              // Reinicio la simulaci�n cuando cambio de d�a
               setReplayStart(null);
               setElapsed(0);
               setReport(null);
@@ -175,11 +192,23 @@ export default function DashboardShell() {
               setDate(nextDate);
             }}
           />}
+          {live && date && date !== latest && <button type="button" onClick={() => {
+            setReport(null);
+            setError("");
+            setLoading(true);
+            setDate("");
+          }}>Back to today</button>}
         </div>
 
         <div className="demo-notice" role="note">
           <span className="notice-icon" aria-hidden="true">i</span>
-          {sparkDay ? (
+          {live ? (
+            <p>
+              <strong>Spark live data</strong>
+              <span>9:00 am to 4:00 pm Calgary time � 15-minute readings</span>
+              {liveDay && <span>Last received {calgaryTime.format(new Date(liveDay.collectedAt))} Calgary time</span>}
+            </p>
+          ) : sparkDay ? (
             <p><strong>Spark export</strong><span>Recorded ticket scans from the CSV you opened</span></p>
           ) : (
             <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
@@ -188,7 +217,7 @@ export default function DashboardShell() {
 
         {(dailyReport || sparkDay) && (
           <div className="replay-controls">
-            {dailyReport && !sparkDay && (
+            {demo && !sparkDay && (
               <button
                 type="button"
                 onClick={() => {
@@ -202,7 +231,7 @@ export default function DashboardShell() {
             {dailyReport && dailyReportComplete && view !== "tickets" && (
               <button
                 type="button"
-                onClick={() => downloadCsv(`attendance-demo-${dailyReport.date}.csv`, attendanceCsv(dailyReport))}
+                onClick={() => downloadCsv(`attendance-${live ? "live" : "demo"}-${dailyReport.date}.csv`, attendanceCsv(dailyReport))}
               >
                 Download attendance CSV
               </button>
@@ -211,26 +240,29 @@ export default function DashboardShell() {
               <button
                 type="button"
                 onClick={() => downloadCsv(
-                  `ticket-scans-${sparkDay ? "import" : "demo"}-${ticketScans.date}.csv`,
-                  ticketScansCsv(ticketScans, sparkDay ? "Imported CSV" : "Demo"),
+                  `ticket-scans-${live ? "live" : sparkDay ? "import" : "demo"}-${ticketScans.date}.csv`,
+                  ticketScansCsv(ticketScans, live ? "Spark live" : sparkDay ? "Imported CSV" : "Demo"),
                 )}
               >
                 Download ticket scans CSV
               </button>
             )}
-            {dailyReport && !sparkDay && replaying && (
+            {demo && !sparkDay && replaying && (
               <p>
-                <strong>{replayClock(dailyReport, elapsed)} Calgary time</strong>
-                {" · "}
-                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second · Reports update every 15 minutes"}
+                <strong>{replayClock(demo, elapsed)} Calgary time</strong>
+                {" � "}
+                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second � Reports update every 15 minutes"}
               </p>
             )}
           </div>
         )}
 
         <div id="view-content" className="view-content" aria-busy={loading && !sparkDay}>
-          {!sparkDay && loading && <p role="status">Loading report…</p>}
+          {!sparkDay && loading && <p role="status">Loading report.</p>}
           {!sparkDay && error && <p role="alert">{error}</p>}
+          {live && !loading && !error && !report && <p role="status">No Spark readings have been published for this date yet</p>}
+          {liveDay?.delayed && <p role="status">The live feed is delayed. Showing the last report received</p>}
+          {liveDay?.incompleteAttendance && <p role="status">Some counter intervals are missing. Attendance totals cover the readings received</p>}
           {report && view === "overview" && (
             <>
               <div className="metrics-grid">
@@ -249,10 +281,10 @@ export default function DashboardShell() {
           {view === "tickets" && (
             <>
               {ticketScans && <TicketScanReport day={ticketScans} breakdown />}
-              <SparkTicketScans day={sparkDay} onOpen={(days) => {
+              {!live && <SparkTicketScans day={sparkDay} onOpen={(days) => {
                 setSparkDays(days);
                 setSparkDate(days[0]?.date ?? "");
-              }} />
+              }} />}
             </>
           )}
         </div>

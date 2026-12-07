@@ -1,3 +1,4 @@
+import type { LiveReport } from "./live-report";
 import type { DemoReport } from "./demo-data";
 import type { SparkUsageDay } from "./spark-usage-report";
 
@@ -10,17 +11,17 @@ function csv(rows: (string | number)[][]) {
   }).join(",")).join("\r\n") + "\r\n";
 }
 
-export function attendanceCsv(report: DemoReport) {
+export function attendanceCsv(report: DemoReport | LiveReport) {
   return csv([
     ["Report date", "Interval start (local)", "Time zone", "Interval start (UTC)", "Entries", "Exits", "Estimated occupancy", "Source"],
     ...report.records.map(({ time, startsAt, entrants, exits, occupancy }) => [
-      report.date, time, report.timeZone, startsAt, entrants, exits, occupancy, "Demo",
+      report.date, time, report.timeZone, startsAt, entrants, exits, occupancy ?? "", report.source === "live" ? "Spark live" : "Demo",
     ]),
   ]);
 }
 
-export function ticketScansCsv(day: SparkUsageDay, source: "Demo" | "Imported CSV") {
-  // Conservo los códigos del reporte para comparar los totales
+export function ticketScansCsv(day: SparkUsageDay, source: "Demo" | "Imported CSV" | "Spark live") {
+  // Conservo los c�digos del reporte para comparar los totales
   return csv([
     ["ScanTime", "ReportGroup", "Qty", "Source"],
     ...day.intervals.flatMap(({ time, groups }) =>

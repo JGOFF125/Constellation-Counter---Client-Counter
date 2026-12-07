@@ -3,7 +3,7 @@ name: Build Azure pilot
 on:
   # Corro el build en las ramas donde pruebo Azure
   push:
-    branches: [tests, "J's-Attempt", official]
+    branches: [tests, "J's-Attempt", official, live-integration]
 
 permissions:
   contents: read
@@ -26,6 +26,14 @@ jobs:
           cache-dependency-path: constellation_counter/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: node --test scripts/live-report.test.mjs
+      - name: Check the Windows collector script
+        shell: pwsh
+        run: |
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path scripts/publish-live-report.ps1).Path, [ref] $null, [ref] $parseErrors)
+          if ($parseErrors) { throw ($parseErrors -join "`n") }
       - run: npm run build
       - name: Package the standalone server
         run: bash scripts/package-azure-pilot.sh "$RUNNER_TEMP/constellation-azure.zip"
@@ -47,6 +55,7 @@ jobs:
           curl --fail --silent --show-error --max-time 10 "$base_url/dashboard" -o /dev/null
           curl --fail --silent --show-error --max-time 10 "$base_url/brand/telus-spark-reference.png" -o /dev/null
           curl --fail --silent --show-error --max-time 10 "$base_url/api/demo/report?date=2026-01-15" -o report.json
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base_url/api/live/report")" = 404
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
           import { readFileSync } from "node:fs";
@@ -63,3 +72,4 @@ jobs:
           name: constellation-azure
           path: ${{ runner.temp }}/constellation-azure.zip
           if-no-files-found: error
+
