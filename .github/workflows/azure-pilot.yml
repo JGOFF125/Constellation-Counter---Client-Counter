@@ -3,7 +3,7 @@ name: Build Azure pilot
 on:
   # Corro el build en las ramas donde pruebo Azure
   push:
-    branches: [tests, "J's-Attempt"]
+    branches: [tests, "J's-Attempt", official]
 
 permissions:
   contents: read

@@ -1,0 +1,9 @@
+ScanTime,AccessCode,AccessCodeName,ReportGroup,Qty
+2026-11-29 09:00:00,9001,Demo paid admission,ADM-PAID,6
+2026-11-29 09:00:00,9002,Demo member access,MEMBERSHIP,4
+2026-11-29 09:00:00,9003,Demo member guest access,MEMBERSHIP,7
+2026-11-29 09:15:00,9002,Demo member access,MEMBERSHIP,5
+2026-11-29 09:15:00,9004,Demo dome admission,DOME,8
+2026-11-30 09:00:00,9001,Demo paid admission,ADM-PAID,3
+2026-11-30 09:00:00,9002,Demo member access,MEMBERSHIP,2
+2026-11-30 09:15:00,9005,Demo school admission,SCHOOL,12
