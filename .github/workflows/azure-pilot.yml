@@ -1,9 +1,9 @@
 name: Build Azure pilot
 
 on:
-  # Corro este build cuando subo cambios a tests
+  # Corro el build en las ramas donde pruebo Azure
   push:
-    branches: [tests]
+    branches: [tests, "J's-Attempt"]
 
 permissions:
   contents: read

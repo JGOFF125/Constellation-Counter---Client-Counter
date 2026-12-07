@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
+import { attendanceCsv, downloadCsv, ticketScansCsv } from "@/lib/daily-report-csv";
 import type { SparkUsageDay } from "@/lib/spark-usage-report";
 import FeaturePanel from "./FeaturePanel";
 import SparkTicketScans from "./SparkTicketScans";
@@ -70,6 +71,7 @@ export default function DashboardShell() {
   const sparkDay = view === "tickets" ? sparkDays.find((day) => day.date === sparkDate) : undefined;
   const duration = dailyReport ? replayDuration(dailyReport) : 0;
   const replaying = replayStart !== null;
+  const dailyReportComplete = !replaying || elapsed >= duration;
   const report = dailyReport && replaying ? replayReport(dailyReport, elapsed) : dailyReport;
   const ticketScans = sparkDay ?? report?.ticketScans;
 
@@ -184,18 +186,39 @@ export default function DashboardShell() {
           )}
         </div>
 
-        {dailyReport && !sparkDay && (
+        {(dailyReport || sparkDay) && (
           <div className="replay-controls">
-            <button
-              type="button"
-              onClick={() => {
-                setElapsed(0);
-                setReplayStart(replaying ? null : performance.now());
-              }}
-            >
-              {replaying ? "Back to daily report" : "Play simulated day"}
-            </button>
-            {replaying && (
+            {dailyReport && !sparkDay && (
+              <button
+                type="button"
+                onClick={() => {
+                  setElapsed(0);
+                  setReplayStart(replaying ? null : performance.now());
+                }}
+              >
+                {replaying ? "Back to daily report" : "Play simulated day"}
+              </button>
+            )}
+            {dailyReport && dailyReportComplete && view !== "tickets" && (
+              <button
+                type="button"
+                onClick={() => downloadCsv(`attendance-demo-${dailyReport.date}.csv`, attendanceCsv(dailyReport))}
+              >
+                Download attendance CSV
+              </button>
+            )}
+            {view === "tickets" && ticketScans && (sparkDay || dailyReportComplete) && (
+              <button
+                type="button"
+                onClick={() => downloadCsv(
+                  `ticket-scans-${sparkDay ? "import" : "demo"}-${ticketScans.date}.csv`,
+                  ticketScansCsv(ticketScans, sparkDay ? "Imported CSV" : "Demo"),
+                )}
+              >
+                Download ticket scans CSV
+              </button>
+            )}
+            {dailyReport && !sparkDay && replaying && (
               <p>
                 <strong>{replayClock(dailyReport, elapsed)} Calgary time</strong>
                 {" · "}
