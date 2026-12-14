@@ -79,7 +79,10 @@ function Save-SparkCredential([string]$Directory, [string]$Name, [System.Managem
     try {
         $Credential | Export-Clixml -LiteralPath $temporary
         if ([System.IO.File]::Exists($path)) {
-            [System.IO.File]::Replace($temporary, $path, $null)
+            # Windows PowerShell necesita una ruta real para el respaldo temporal
+            $backup = $temporary + '.backup.clixml'
+            [System.IO.File]::Replace($temporary, $path, $backup)
+            Remove-Item -LiteralPath $backup -Force
         } else { [System.IO.File]::Move($temporary, $path) }
     } finally {
         if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
