@@ -46,3 +46,7 @@ next-env.d.ts
 /firestore-debug.log
 
 /demo-export.json
+
+# Local Spark collector configuration and encrypted credentials
+*.clixml
+spark-collector.json

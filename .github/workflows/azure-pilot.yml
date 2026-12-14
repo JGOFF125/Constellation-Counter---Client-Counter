@@ -9,7 +9,31 @@ permissions:
   contents: read
 
 jobs:
+  windows-collector:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: constellation_counter
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Test with Windows PowerShell and synthetic data
+        shell: powershell
+        run: |
+          Get-ChildItem scripts/*.ps1 | ForEach-Object {
+            $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref] $null, [ref] $parseErrors)
+            if ($parseErrors) { throw ($parseErrors -join "`n") }
+          }
+          & ./scripts/trafsys-traffic.test.ps1
+          $env:SPARK_TEST_FIXTURE = Join-Path $env:RUNNER_TEMP 'collector-fixture.json'
+          & ./scripts/spark-collector.test.ps1 -FixturePath $env:SPARK_TEST_FIXTURE
+          node --test scripts/collector-fixture.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   package:
+    needs: windows-collector
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,11 +54,16 @@ jobs:
       - name: Check the Windows collector script
         shell: pwsh
         run: |
-          $parseErrors = $null
-          $null = [System.Management.Automation.Language.Parser]::ParseFile(
-            (Resolve-Path scripts/publish-live-report.ps1).Path, [ref] $null, [ref] $parseErrors)
-          if ($parseErrors) { throw ($parseErrors -join "`n") }
+          Get-ChildItem scripts/*.ps1 | ForEach-Object {
+            $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref] $null, [ref] $parseErrors)
+            if ($parseErrors) { throw ($parseErrors -join "`n") }
+          }
           & ./scripts/trafsys-traffic.test.ps1
+          $env:SPARK_TEST_FIXTURE = Join-Path $env:RUNNER_TEMP 'collector-fixture.json'
+          & ./scripts/spark-collector.test.ps1 -FixturePath $env:SPARK_TEST_FIXTURE
+          node --test scripts/collector-fixture.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: npm run build
       - name: Package the standalone server
         run: bash scripts/package-azure-pilot.sh "$RUNNER_TEMP/constellation-azure.zip"
@@ -88,3 +117,14 @@ jobs:
           path: ${{ runner.temp }}/constellation-azure.zip
           if-no-files-found: error
 
+      - name: Pack the Spark handoff
+        run: |
+          bash scripts/package-spark-delivery.sh "$RUNNER_TEMP/constellation-azure.zip" "$RUNNER_TEMP/spark-handoff"
+          cd "$RUNNER_TEMP/spark-handoff"
+          sha256sum -c SHA256SUMS.txt
+          unzip -t constellation-windows-collector.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: constellation-spark-handoff
+          path: ${{ runner.temp }}/spark-handoff/
+          if-no-files-found: error

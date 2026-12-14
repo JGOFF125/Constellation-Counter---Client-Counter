@@ -1,0 +1,12 @@
+{
+  "SPARK_SQL_SERVER": "replace-with-sql-server",
+  "SPARK_SQL_DATABASE": "replace-with-reporting-database",
+  "SPARK_SQL_SCHEMA": "replace-with-reporting-schema",
+  "SPARK_SQL_VIEW": "replace-with-reporting-view",
+  "SPARK_SQL_AUTH": "integrated",
+  "SPARK_TRAFFIC_SOURCE": "trafsys",
+  "TRAFSYS_SITE_CODE": "replace-with-exact-site-code",
+  "TRAFSYS_LOCATIONS": ["replace-with-approved-entrance"],
+  "TRAFSYS_OPENING_OCCUPANCY": null,
+  "LIVE_BLOB_CONTAINER_URL": "https://replace-with-storage-account.blob.core.windows.net/reports"
+}

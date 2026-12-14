@@ -1,20 +1,5 @@
-function ConvertFrom-TrafSysTraffic {
-    param(
-        [Parameter(Mandatory = $true)][string]$Content,
-        [Parameter(Mandatory = $true)][datetime]$Day,
-        [Parameter(Mandatory = $true)][datetime]$Cutoff,
-        [Parameter(Mandatory = $true)][string]$SiteCode,
-        [Parameter(Mandatory = $true)][string[]]$Locations
-    )
-
-    $selected = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($location in $Locations) {
-        if ([string]::IsNullOrWhiteSpace($location) -or -not $selected.Add($location)) {
-            throw 'Choose distinct Traf-Sys entrance locations'
-        }
-    }
-    if ($selected.Count -eq 0) { throw 'Choose at least one Traf-Sys entrance location' }
-
+function Read-TrafSysRows {
+    param([Parameter(Mandatory = $true)][string]$Content)
     # Leo el XML sin permitir referencias externas
     $settings = [System.Xml.XmlReaderSettings]::new()
     $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
@@ -33,18 +18,54 @@ function ConvertFrom-TrafSysTraffic {
     $result = $xml.SelectSingleNode('/soap:Envelope/soap:Body/traf:GetCustomerDataDateStringResponse/traf:GetCustomerDataDateStringResult', $ns)
     if ($null -eq $result) { throw 'Unexpected Traf-Sys response' }
 
+    $result.SelectNodes('traf:CustomerHourTraffic', $ns)
+}
+
+function Get-TrafSysField($Row, [string]$Name) {
+    $ns = [System.Xml.XmlNamespaceManager]::new($Row.OwnerDocument.NameTable)
+    $ns.AddNamespace('traf', 'http://www.trafnet.com/Services/DataService')
+    $field = $Row.SelectSingleNode('traf:' + $Name, $ns)
+    if ($null -eq $field) { throw 'Missing Traf-Sys response field' }
+    $field.InnerText
+}
+
+function Get-TrafSysLocations([string]$Content) {
+    # Muestro solamente los nombres de las puertas para la configuracion de IT
+    $locations = @(foreach ($row in (Read-TrafSysRows -Content $Content)) {
+        [pscustomobject]@{ SiteCode = (Get-TrafSysField $row 'StoreCode'); Location = (Get-TrafSysField $row 'Location') }
+    })
+    $locations | Sort-Object SiteCode, Location -CaseSensitive -Unique
+}
+
+function ConvertFrom-TrafSysTraffic {
+    param(
+        [Parameter(Mandatory = $true)][string]$Content,
+        [Parameter(Mandatory = $true)][datetime]$Day,
+        [Parameter(Mandatory = $true)][datetime]$Cutoff,
+        [Parameter(Mandatory = $true)][string]$SiteCode,
+        [Parameter(Mandatory = $true)][string[]]$Locations
+    )
+
+    $selected = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($location in $Locations) {
+        if ([string]::IsNullOrWhiteSpace($location) -or -not $selected.Add($location)) {
+            throw 'Choose distinct Traf-Sys entrance locations'
+        }
+    }
+    if ($selected.Count -eq 0) { throw 'Choose at least one Traf-Sys entrance location' }
+
+    $rows = @(Read-TrafSysRows -Content $Content)
     $byHour = @{}
     $matchedSite = $false
-    $rows = $result.SelectNodes('traf:CustomerHourTraffic', $ns)
     foreach ($row in $rows) {
-        $site = $row.SelectSingleNode('traf:StoreCode', $ns).InnerText
-        $location = $row.SelectSingleNode('traf:Location', $ns).InnerText
+        $site = Get-TrafSysField $row 'StoreCode'
+        $location = Get-TrafSysField $row 'Location'
         if ($site -cne $SiteCode) { continue }
         $matchedSite = $true
         if (-not $selected.Contains($location)) { continue }
-        $hourValue = $row.SelectSingleNode('traf:HourEnding', $ns).InnerText
-        $ins = $row.SelectSingleNode('traf:Ins', $ns).InnerText
-        $outs = $row.SelectSingleNode('traf:Outs', $ns).InnerText
+        $hourValue = Get-TrafSysField $row 'HourEnding'
+        $ins = Get-TrafSysField $row 'Ins'
+        $outs = Get-TrafSysField $row 'Outs'
         if ($hourValue -cnotmatch '^(?:[0-9]|1[0-9]|2[0-3])$' -or
             $ins -cnotmatch '^\d+$' -or $outs -cnotmatch '^\d+$') {
             throw 'Invalid Traf-Sys reading'
@@ -80,12 +101,9 @@ function ConvertFrom-TrafSysTraffic {
     }
 }
 
-function Get-TrafSysTraffic {
+function Get-TrafSysResponse {
     param(
         [Parameter(Mandatory = $true)][datetime]$Day,
-        [Parameter(Mandatory = $true)][datetime]$Cutoff,
-        [Parameter(Mandatory = $true)][string]$SiteCode,
-        [Parameter(Mandatory = $true)][string[]]$Locations,
         [Parameter(Mandatory = $true)][string]$Username,
         [Parameter(Mandatory = $true)][string]$Password
     )
@@ -110,5 +128,18 @@ function Get-TrafSysTraffic {
     $response = Invoke-WebRequest -UseBasicParsing -Uri $service -Method Post -ContentType 'text/xml; charset=utf-8' `
         -Headers @{ SOAPAction = ('"' + $action + '"') } -Body ([Text.Encoding]::UTF8.GetBytes($body)) `
         -MaximumRedirection 0 -TimeoutSec 30
-    ConvertFrom-TrafSysTraffic -Content $response.Content -Day $Day -Cutoff $Cutoff -SiteCode $SiteCode -Locations $Locations
+    $response.Content
+}
+
+function Get-TrafSysTraffic {
+    param(
+        [Parameter(Mandatory = $true)][datetime]$Day,
+        [Parameter(Mandatory = $true)][datetime]$Cutoff,
+        [Parameter(Mandatory = $true)][string]$SiteCode,
+        [Parameter(Mandatory = $true)][string[]]$Locations,
+        [Parameter(Mandatory = $true)][string]$Username,
+        [Parameter(Mandatory = $true)][string]$Password
+    )
+    $content = Get-TrafSysResponse -Day $Day -Username $Username -Password $Password
+    ConvertFrom-TrafSysTraffic -Content $content -Day $Day -Cutoff $Cutoff -SiteCode $SiteCode -Locations $Locations
 }

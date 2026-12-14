@@ -1,6 +1,6 @@
 # Constellation Counter | Traf-Sys setup
 
-This adds direct Traf-Sys support to the existing Windows collector in the live-integration branch
+This adds direct Traf-Sys support to the existing Windows collector in the live-integration branch. For the packaged install, independent connection checks and encrypted Windows credential option, start with [START-HERE.md](START-HERE.md).
 
 ## How the two sources work
 
@@ -13,7 +13,7 @@ I tested the Traf-Sys service with a read-only request for an existing day. It r
 
 ## Configure the Windows collector
 
-Use the source checkout, including both PowerShell scripts in constellation_counter/scripts. The Azure deployment ZIP contains the web server and static assets. Keep the collector on an approved Windows server that can reach SQL Server, Traf-Sys and Azure Storage.
+Use the source checkout, including the shared PowerShell scripts in constellation_counter/scripts. The Azure deployment ZIP contains the web server and static assets. Keep the collector on an approved Windows server that can reach SQL Server, Traf-Sys and Azure Storage.
 
 Add these settings to the environment of the account that runs the scheduled collector or load their values from Spark's approved secret store before each run.
 
@@ -45,7 +45,7 @@ The next collector process reads the current settings. If it is launched by an a
 
 | Component | Required configuration |
 | --- | --- |
-| Windows collector | SPARK_SQL_SERVER, SPARK_SQL_DATABASE, SPARK_SQL_SCHEMA, SPARK_SQL_VIEW, SPARK_SQL_USER and SPARK_SQL_PASSWORD |
+| Windows collector | SPARK_SQL_SERVER, SPARK_SQL_DATABASE, SPARK_SQL_SCHEMA, SPARK_SQL_VIEW, SPARK_SQL_USER and SPARK_SQL_PASSWORD (or SPARK_SQL_AUTH=integrated for a Windows identity with read-only access) |
 | Windows collector | LIVE_BLOB_CONTAINER_URL and LIVE_BLOB_WRITE_SAS |
 | Azure App Service | CONSTELLATION_MODE=live, LIVE_BLOB_CONTAINER_URL and LIVE_BLOB_READ_SAS |
 | Azure App Service authentication | Spark's Entra tenant with access restricted to approved staff |
