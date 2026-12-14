@@ -70,11 +70,11 @@ try {
 
     $env:TRAFSYS_USERNAME = 'synthetic-user'; $env:TRAFSYS_PASSWORD = 'fixture-only-password'
     $env:LIVE_BLOB_WRITE_SAS = 'sig=fixture-only'
-    $script:requests = @()
-    $script:published = $null
+    $global:SparkFixtureRequests = @()
+    $global:SparkFixturePublished = $null
     function Invoke-WebRequest {
         param([switch]$UseBasicParsing, $Uri, $Method, $ContentType, $Headers, $Body, $MaximumRedirection, $TimeoutSec)
-        $script:requests += $Method
+        $global:SparkFixtureRequests += $Method
         Assert-Equal $MaximumRedirection 0
         if ($Method -eq 'Post') {
             Assert-Equal $Uri 'https://portal.trafnet.com/dataservice/trafsysdata.asmx'
@@ -94,7 +94,7 @@ try {
         }
         Assert-Equal $Method 'Put'
         Assert-Equal $Uri 'https://synthetic-storage.example.invalid/reports/2026-01-15.json?sig=fixture-only'
-        $script:published = [Text.Encoding]::UTF8.GetString($Body)
+        $global:SparkFixturePublished = [Text.Encoding]::UTF8.GetString($Body)
         return @{ StatusCode = 201 }
     }
 
@@ -114,22 +114,25 @@ try {
     $report = New-SparkReport -Window $window -Tickets $tickets -Traffic $traffic -CollectedAtUtc (Utc '2026-01-15T19:07:00Z')
     Assert-Fails { New-SparkReport -Window $window -Tickets @(@{ ScanTime = '2026-01-15 12:00:00'; ReportGroup = 'ADM-PAID'; Qty = 1 }) -Traffic $traffic }
     Assert-Fails { New-SparkReport -Window $window -Tickets $tickets -Traffic @{ Rows = @(@{ time = '11:15'; entrants = 1; exits = 1 }); IntervalMinutes = 60 } }
-    Assert-Equal ($script:requests -join ',') 'Post,Post'
+    Assert-Equal ($global:SparkFixtureRequests -join ',') 'Post,Post'
     Publish-SparkReport $report
-    Assert-Equal ($script:requests -join ',') 'Post,Post,Put'
-    $parsed = $script:published | ConvertFrom-Json
+    Assert-Equal ($global:SparkFixtureRequests -join ',') 'Post,Post,Put'
+    $parsed = $global:SparkFixturePublished | ConvertFrom-Json
     Assert-Equal $parsed.ticketRows.Count 3
     Assert-Equal $parsed.traffic.Count 2
-    [System.IO.File]::WriteAllText($FixturePath, $script:published, [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($FixturePath, $global:SparkFixturePublished, [System.Text.UTF8Encoding]::new($false))
 
     # El diagnóstico funciona sin SQL ni almacenamiento, incluso si faltan datos
     $env:SPARK_SQL_SERVER = $null; $env:LIVE_BLOB_CONTAINER_URL = $null
-    $before = $script:requests.Count
+    $before = $global:SparkFixtureRequests.Count
     Assert-Fails { & (Join-Path $PSScriptRoot 'check-spark-connections.ps1') -Source TrafSys -Date '2026-01-15' }
-    Assert-Equal $script:requests.Count ($before + 1)
-    Assert-Equal $script:requests[-1] 'Post'
+    Assert-Equal $global:SparkFixtureRequests.Count ($before + 1)
+    Assert-Equal $global:SparkFixtureRequests[-1] 'Post'
     Assert-Fails { & (Join-Path $PSScriptRoot 'check-spark-connections.ps1') -Source All -Date '2026-01-15' }
-    Assert-Equal $script:requests.Count ($before + 2)
-    Assert-Equal $script:requests[-1] 'Post'
+    Assert-Equal $global:SparkFixtureRequests.Count ($before + 2)
+    Assert-Equal $global:SparkFixtureRequests[-1] 'Post'
     Write-Output 'Verified independent connections, configuration, credential rotation guard, report composition and mocked upload'
-} finally { Remove-Item -LiteralPath $directory -Recurse -Force }
+} finally {
+    Remove-Variable SparkFixtureRequests, SparkFixturePublished -Scope Global -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $directory -Recurse -Force
+}
