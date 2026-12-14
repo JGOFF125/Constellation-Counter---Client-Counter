@@ -18,6 +18,6 @@ for file in spark-collector.example.json START-HERE.md Traf-Sys-Setup.md; do
 done
 mkdir -p "$output"
 cp "$web_zip" "$output/constellation-azure.zip"
-cp "$repo_dir/delivery/"{START-HERE.md,Traf-Sys-Setup.md} "$output/"
+cp "$repo_dir/delivery/"{START-HERE.md,Traf-Sys-Setup.md,Constellation-Counter-Synthetic-Import.csv} "$output/"
 (cd "$staging_dir" && zip -q "$output/constellation-windows-collector.zip" ./*)
 (cd "$output" && sha256sum constellation-azure.zip constellation-windows-collector.zip > SHA256SUMS.txt)

@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: constellation_counter/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: node --test scripts/live-report.test.mjs scripts/live-auth.test.mjs
+      - run: node --test scripts/live-report.test.mjs scripts/live-auth.test.mjs scripts/report-insights.test.mjs
       - name: Check the Windows collector script
         shell: pwsh
         run: |

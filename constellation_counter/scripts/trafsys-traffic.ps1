@@ -82,10 +82,12 @@ function ConvertFrom-TrafSysTraffic {
     }
     if ($rows.Count -gt 0 -and -not $matchedSite) { throw 'Configured Traf-Sys site not present in the response' }
 
+    $complete = 0
     foreach ($hour in ($byHour.Keys | Sort-Object)) {
         # Solo sumo una hora si respondieron todas las puertas seleccionadas
         $observed = $byHour[$hour]
         if ($observed.Count -ne $selected.Count) { continue }
+        $complete++
         $entrants = [decimal]0
         $exits = [decimal]0
         foreach ($reading in $observed.Values) {
@@ -98,6 +100,10 @@ function ConvertFrom-TrafSysTraffic {
             entrants = [long]$entrants
             exits = [long]$exits
         }
+    }
+    # Espero un ciclo despues de las 10 antes de rechazar una respuesta vacia
+    if ($complete -eq 0 -and $Cutoff -ge $Day.AddHours(10).AddMinutes(15)) {
+        throw 'No complete Traf-Sys hours for the selected entrances'
     }
 }
 

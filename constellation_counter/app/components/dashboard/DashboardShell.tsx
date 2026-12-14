@@ -5,9 +5,9 @@ import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import type { LiveReport } from "@/lib/live-report";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
-import { attendanceCsv, downloadCsv, ticketScansCsv } from "@/lib/daily-report-csv";
+import { count } from "@/lib/report-insights";
 import type { SparkUsageDay } from "@/lib/spark-usage-report";
-import FeaturePanel from "./FeaturePanel";
+import AttendancePanel from "./AttendancePanel";
 import SparkTicketScans from "./SparkTicketScans";
 import TicketScanReport from "./TicketScanReport";
 import SparkBrand from "../SparkBrand";
@@ -20,43 +20,7 @@ const views = [
   { id: "tickets", label: "Ticket sales", title: "Ticket sales and admissions" },
 ] as const;
 
-const formatCount = (count: number | null) => count === null ? "-" : count.toLocaleString("en-CA");
 const calgaryTime = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", timeStyle: "short" });
-
-function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; full: boolean }) {
-  const busiest = report.records.reduce<LiveReport["records"][number] | undefined>(
-    (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
-  );
-  // Pongo la última lectura arriba
-  const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
-  const intervalLabel = report.intervalMinutes === 60 ? "Hourly" : "15-minute";
-
-  return (
-    <FeaturePanel
-      eyebrow="People counter"
-      title="Visitor flow"
-      description={busiest ? `${intervalLabel} readings · Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
-    >
-      <table className="report-table report-table--attendance">
-        <thead>
-          <tr><th scope="col">From</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Est. inside</th></tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && <tr><td colSpan={4}>Waiting for the first {report.intervalMinutes}-minute reading</td></tr>}
-          {rows.map((row) => (
-            <tr key={row.startsAt}>
-              <th scope="row"><time dateTime={row.startsAt}>{row.time}</time></th>
-              <td>{formatCount(row.entrants)}</td>
-              <td>{formatCount(row.exits)}</td>
-              <td>{formatCount(row.occupancy)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!full && rows.length > 0 && <p className="muted">Showing up to eight intervals, newest first</p>}
-    </FeaturePanel>
-  );
-}
 
 export default function DashboardShell({ live = false }: { live?: boolean }) {
   // Uso el mismo reporte en las tres vistas
@@ -75,7 +39,8 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
   const demo = dailyReport?.source === "synthetic" ? dailyReport : null;
   const liveDay = dailyReport?.source === "live" ? dailyReport : null;
   const duration = demo ? replayDuration(demo) : 0;
-  const replaying = replayStart !== null;
+  const [paused, setPaused] = useState(false);
+  const replaying = replayStart !== null || paused;
   const report = demo && replaying ? replayReport(demo, elapsed) : dailyReport;
   const ticketScans = sparkDay ?? report?.ticketScans;
   // Exporto los datos del reporte que está abierto en el tablero
@@ -87,7 +52,11 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
     const timer = window.setInterval(() => {
       const minutes = Math.min(duration, Math.floor((performance.now() - replayStart) / 1000) * 5);
       setElapsed(minutes);
-      if (minutes >= duration) window.clearInterval(timer);
+      if (minutes >= duration) {
+        setReplayStart(null);
+        setPaused(true);
+        window.clearInterval(timer);
+      }
     }, 1000);
     return () => window.clearInterval(timer);
   }, [replayStart, duration]);
@@ -104,7 +73,11 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
         const response = await fetch(endpoint + query, { signal: controller.signal, cache: "no-store" });
         const data = await response.json();
         if (controller.signal.aborted) return;
-        if (live && data.latest) setLatest(data.latest);
+        if (live && data.latest) {
+          setLatest(data.latest);
+          if (!date) setReport(previous => previous?.date === data.latest ? previous : null);
+        }
+        if (response.status === 401 || response.status === 403) setReport(null);
         if (!response.ok) throw new Error(data.message ?? "Unable to load the report");
         setReport(live ? data.report : data);
         setError("");
@@ -129,16 +102,22 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
     };
   }, [date, live]);
 
+  function openView(next: View) {
+    setView(next);
+    document.getElementById("page-title")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
   const active = views.find((item) => item.id === view)!;
 
   const metrics = report ? [
     report.source === "live"
-      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: "Based on the latest complete interval and a confirmed opening count" }
+      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: report.summary.estimatedOccupancy === null ? "Awaiting a baseline or complete readings" : "At the end of the latest reported interval" }
       : replaying
       ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
       : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
-    { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings" },
-    { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings" },
+    { label: "Entries", value: report.records.length ? report.summary.entrants : null, detail: "Includes repeat crossings" },
+    { label: "Exits", value: report.records.length ? report.summary.exits : null, detail: "Includes repeat crossings" },
     { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups" },
   ] : [];
 
@@ -154,7 +133,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
                 type="button"
                 className={view === item.id ? "nav-item active" : "nav-item"}
                 aria-current={view === item.id ? "page" : undefined}
-                onClick={() => setView(item.id)}
+                onClick={() => openView(item.id)}
               >
                 {item.label}
               </button>
@@ -171,7 +150,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
         <div className="page-heading">
           <div>
             <p className="eyebrow">TELUS SPARK · VISITOR INSIGHTS</p>
-            <h1>{active.title}</h1>
+            <h1 id="page-title" tabIndex={-1}>{active.title}</h1>
           </div>
           {sparkDay ? (
             <div className="report-date">
@@ -187,6 +166,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
               if (nextDate === date) return;
               // Reinicio la simulación cuando cambio de día
               setReplayStart(null);
+              setPaused(false);
               setElapsed(0);
               setReport(null);
               setError("");
@@ -208,56 +188,45 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
             <p>
               <strong>Spark live data</strong>
               <span>9:00 am to 4:00 pm Calgary time · {liveDay ? `${liveDay.intervalMinutes}-minute attendance and ` : ""}15-minute ticket scans</span>
-              {liveDay && <span>Last received {calgaryTime.format(new Date(liveDay.collectedAt))} Calgary time</span>}
+              {liveDay && <span> · Last received {calgaryTime.format(new Date(liveDay.collectedAt))} Calgary time</span>}
             </p>
           ) : sparkDay ? (
             <p><strong>Spark export</strong><span>Recorded ticket scans from the CSV you opened</span></p>
           ) : (
-            <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
+            <p><strong>Demo data</strong><span>{replaying ? "5 minutes per second · Only completed intervals are shown" : "Simulated entrance readings and ticket scans"}</span></p>
+          )}
+          {demo && !sparkDay && duration > 0 && (
+            <div className="replay-controls">
+              {replaying && <label>
+                {replayClock(demo, elapsed)} Calgary time
+                <input type="range" min="0" max={duration} step="5" value={elapsed} aria-label="Simulation time"
+                  aria-valuetext={replayClock(demo, elapsed)} onChange={event => {
+                    setReplayStart(null);
+                    setPaused(true);
+                    setElapsed(Number(event.target.value));
+                  }} />
+              </label>}
+              <button type="button" onClick={() => {
+                if (replayStart !== null) {
+                  setPaused(true);
+                  setReplayStart(null);
+                } else {
+                  const resume = elapsed >= duration ? 0 : elapsed;
+                  setElapsed(resume);
+                  setPaused(false);
+                  setReplayStart(performance.now() - resume * 200);
+                }
+              }}>
+                {!replaying ? "Play simulated day" : !paused ? "Pause" : elapsed >= duration ? "Replay" : "Resume"}
+              </button>
+              {replaying && <button type="button" onClick={() => {
+                setReplayStart(null);
+                setPaused(false);
+                setElapsed(0);
+              }}>Full day</button>}
+            </div>
           )}
         </div>
-
-        {(dailyReport || sparkDay) && (
-          <div className="replay-controls">
-            {demo && !sparkDay && (
-              <button
-                type="button"
-                onClick={() => {
-                  setElapsed(0);
-                  setReplayStart(replaying ? null : performance.now());
-                }}
-              >
-                {replaying ? "Back to daily report" : "Play simulated day"}
-              </button>
-            )}
-            {report && view !== "tickets" && (
-              <button
-                type="button"
-                onClick={() => downloadCsv(`attendance-${exportMode}-${report.date}.csv`, attendanceCsv(report))}
-              >
-                Download attendance CSV
-              </button>
-            )}
-            {view !== "attendance" && ticketScans && (
-              <button
-                type="button"
-                onClick={() => downloadCsv(
-                  `ticket-scans-${sparkDay ? "import" : exportMode}-${ticketScans.date}.csv`,
-                  ticketScansCsv(ticketScans, live ? "Spark live" : sparkDay ? "Imported CSV" : "Demo"),
-                )}
-              >
-                Download ticket scans CSV
-              </button>
-            )}
-            {demo && !sparkDay && replaying && (
-              <p>
-                <strong>{replayClock(demo, elapsed)} Calgary time</strong>
-                {" · "}
-                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second · Reports update every 15 minutes"}
-              </p>
-            )}
-          </div>
-        )}
 
         <div id="view-content" className="view-content" aria-busy={loading && !sparkDay}>
           {!sparkDay && loading && <p role="status">Loading report.</p>}
@@ -271,19 +240,27 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
                 {metrics.map((metric) => (
                   <section className="metric-card" key={metric.label}>
                     <h3>{metric.label}</h3>
-                    <p className="metric-value">{formatCount(metric.value)}</p>
+                    <p className="metric-value">{count(metric.value)}</p>
                     <p className="metric-detail">{metric.detail}</p>
                   </section>
                 ))}
               </div>
-              <div className="overview-panels"><AttendancePanel report={report} full={false} /><TicketScanReport day={report.ticketScans} /></div>
+              <div className="overview-panels">
+                <AttendancePanel report={report} mode={exportMode} onOpen={() => openView("attendance")} />
+                <TicketScanReport day={report.ticketScans} mode={exportMode} onOpen={() => openView("tickets")} />
+              </div>
             </>
           )}
-          {report && view === "attendance" && <AttendancePanel report={report} full />}
+          {report && view === "attendance" && <AttendancePanel report={report} mode={exportMode} />}
           {view === "tickets" && (
             <>
-              {ticketScans && <TicketScanReport day={ticketScans} breakdown />}
+              {ticketScans && <TicketScanReport key={(sparkDay ? "import" : exportMode) + ticketScans.date} day={ticketScans} mode={sparkDay ? "import" : exportMode} />}
               {!live && <SparkTicketScans day={sparkDay} onOpen={(days) => {
+                if (days.length) {
+                  setReplayStart(null);
+                  setPaused(false);
+                  setElapsed(0);
+                }
                 setSparkDays(days);
                 setSparkDate(days[0]?.date ?? "");
               }} />}

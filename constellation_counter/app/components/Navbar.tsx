@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import SparkBrand from "./SparkBrand";
 
@@ -20,15 +22,24 @@ export default function Navbar() {
           <small>TELUS Spark · Science Centre</small>
         </span>
       </Link>
-      <div className="topbar-actions">
-        <span className="prototype-badge">
-          <span />
-          Prototype
-        </span>
-        <Link className="account-link" href="/login">
-          Demo login
-        </Link>
-      </div>
+      <Suspense fallback={null}><Account /></Suspense>
     </header>
+  );
+}
+
+async function Account() {
+  await connection();
+  return process.env.CONSTELLATION_MODE === "live" ? (
+    <span className="account-link">Staff dashboard</span>
+  ) : (
+    <div className="topbar-actions">
+      <span className="prototype-badge">
+        <span />
+        Prototype
+      </span>
+      <Link className="account-link" href="/login">
+        Demo login
+      </Link>
+    </div>
   );
 }

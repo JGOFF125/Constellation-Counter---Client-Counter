@@ -69,3 +69,26 @@ $traffic = @(Get-TrafSysTraffic -Day $day -Cutoff $cutoff -SiteCode 'DEMO' -Loca
 Assert-Equal $traffic.Count 2
 Assert-Equal $traffic[0].entrants 20
 Write-Output 'Verified SOAP mapping, selected locations, completed hours, missing readings and credentials escaping'
+
+# Antes de las 10 pueden llegar boletos sin un conteo completo
+$empty = Make-Response @()
+$early = @(ConvertFrom-TrafSysTraffic -Content $empty -Day $day -Cutoff $day.AddMinutes(585) -SiteCode 'DEMO' -Locations $locations)
+Assert-Equal $early.Count 0
+$closing = Make-Response @((Make-Row 'DEMO' 'North' 16 0 0), (Make-Row 'DEMO' 'North' 17 1 3))
+$final = @(ConvertFrom-TrafSysTraffic -Content $closing -Day $day -Cutoff $day.AddHours(16) -SiteCode 'DEMO' -Locations @('North'))
+Assert-Equal $final.Count 1
+Assert-Equal $final[0].time '15:00'
+Assert-Equal $final[0].entrants 0
+foreach ($invalid in @(
+    $empty,
+    (Make-Response @((Make-Row 'DEMO' 'North' 10 1 3))),
+    (Make-Response @((Make-Row 'OTHER' 'North' 10 1 3))),
+    (Make-Response @((Make-Row 'DEMO' 'North' 10 -1 3)))
+)) {
+    $failed = $false
+    try {
+        $null = ConvertFrom-TrafSysTraffic -Content $invalid -Day $day -Cutoff $day.AddMinutes(615) -SiteCode 'DEMO' -Locations $locations
+    } catch { $failed = $true }
+    Assert-Equal $failed $true
+}
+Write-Output 'Verified early ticket window, empty responses, missing entrances, invalid counts and closing hour'

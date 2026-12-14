@@ -20,6 +20,15 @@ Suggested Windows layout (use paths approved by Spark IT):
 
 Restrict access to the private directory to the collector account and approved administrators. All following checks run from the collector directory with the same Windows account that will run the scheduled task.
 
+### Try the dashboard with synthetic data first
+
+Keep live mode off for this check. Open `/dashboard` on the demo deployment. The following checks use the included `Constellation-Counter-Synthetic-Import.csv` file. Use only synthetic data on a public demo.
+
+1. On Overview, switch Visitor flow to Table. The newest row should appear first. Under Ticket scans by category, try Bars, Pie and Table. The pie groups small categories together when there are more than five active types. The table lists every type.
+2. Start a simulated day and pause it. Move the time slider to 10:00 Calgary time. Attendance should have four complete 15-minute rows. Switch to Hourly for one complete row, then choose Full day for seven. This option combines demo intervals to preview the hourly counter format. In live mode the collector supplies the actual interval length.
+3. Under Ticket sales, import the included sample. Choose November 29, 2026. The full report should show 30 scans. Select Memberships to see 16 scans (53.3%), with 11 at 09:00 and five at 09:15. Download the filtered CSV and verify both rows. Clear the filter and verify the full total again.
+4. Select November 30 and confirm 17 scans, then choose Use demo data. Importing a file affects only Ticket sales and stays in the browser.
+
 ## 2. Configure the Windows collector
 
 Copy `spark-collector.example.json` to `C:\ProgramData\ConstellationCounter\private\spark-collector.json`. Fill in the server, database, schema, view, site code, approved entrance names and private storage container URL. Use the exact reporting database, schema and view from Brian’s email. Confirm that ScanTime represents the beginning of the local Calgary quarter-hour.
