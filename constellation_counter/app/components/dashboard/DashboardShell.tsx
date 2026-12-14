@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { SelectDate } from "@/app/HistoryAndTrend/dateselector";
 import type { DemoReport } from "@/lib/demo-data";
 import type { LiveReport } from "@/lib/live-report";
@@ -16,15 +16,39 @@ type View = "overview" | "attendance" | "tickets";
 
 const views = [
   { id: "overview", label: "Overview", title: "Building at a glance" },
-  { id: "attendance", label: "Attendance", title: "The flow of the day" },
-  { id: "tickets", label: "Ticket sales", title: "Ticket sales and admissions" },
+  { id: "attendance", label: "Attendance", title: "Attendance" },
+  { id: "tickets", label: "Ticket sales", title: "Ticket sales and scans" },
 ] as const;
+
+function currentView(): View {
+  return views.find(item => "#" + item.id === window.location.hash)?.id ?? "overview";
+}
+
+function listenForNavigation(update: () => void) {
+  window.addEventListener("popstate", update);
+  window.addEventListener("hashchange", update);
+  return () => {
+    window.removeEventListener("popstate", update);
+    window.removeEventListener("hashchange", update);
+  };
+}
+
+function SectionIcon({ view }: { view: View }) {
+  const paths = {
+    overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    attendance: "M3 20h18 M5 16V9 M12 16V4 M19 16v-5",
+    tickets: "M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4z M15 5v2m0 4v2m0 4v2",
+  };
+  return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[view]} /></svg>;
+}
 
 const calgaryTime = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", timeStyle: "short" });
 
 export default function DashboardShell({ live = false }: { live?: boolean }) {
   // Uso el mismo reporte en las tres vistas
-  const [view, setView] = useState<View>("overview");
+  const view = useSyncExternalStore(listenForNavigation, currentView, () => "overview" as const);
+  const [attendanceMetric, setAttendanceMetric] = useState<"flow" | "inside">("flow");
   const [date, setDate] = useState("");
   const [latest, setLatest] = useState("");
   const [dailyReport, setReport] = useState<DemoReport | LiveReport | null>(null);
@@ -102,23 +126,44 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
     };
   }, [date, live]);
 
-  function openView(next: View) {
-    setView(next);
+  function openView(next: View, metric: "flow" | "inside" = "flow") {
+    if (next === "attendance" && view !== next) setAttendanceMetric(metric);
+    // Conservo el historial para que funcione el botón de regresar del celular
+    if (next !== view) {
+      window.history.pushState(null, "", "#" + next);
+      window.dispatchEvent(new Event("hashchange"));
+    } else window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
     document.getElementById("page-title")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+  }, [view]);
+
+  function changeDate(nextDate: string) {
+    if (nextDate === (date || latest)) return;
+    setReplayStart(null);
+    setPaused(false);
+    setElapsed(0);
+    setReport(null);
+    setError("");
+    setLoading(true);
+    setDate(nextDate === latest ? "" : nextDate);
   }
 
   const active = views.find((item) => item.id === view)!;
 
-  const metrics = report ? [
+  const metrics: {
+    label: string; value: number | null; detail: string; destination?: View; inside?: boolean;
+  }[] = report ? [
     report.source === "live"
-      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: report.summary.estimatedOccupancy === null ? "Awaiting a baseline or complete readings" : "At the end of the latest reported interval" }
+      ? { label: "Estimated occupancy", inside: true, value: report.summary.estimatedOccupancy, detail: report.summary.estimatedOccupancy === null ? "Needs a starting count and all readings" : "At the end of the latest reported interval" }
       : replaying
-      ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
-      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
-    { label: "Entries", value: report.records.length ? report.summary.entrants : null, detail: "Includes repeat crossings" },
-    { label: "Exits", value: report.records.length ? report.summary.exits : null, detail: "Includes repeat crossings" },
-    { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups" },
+      ? { label: "Estimated occupancy now", inside: true, value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
+      : { label: "Peak estimated occupancy", inside: true, value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
+    { label: "Entries", value: report.records.length ? report.summary.entrants : null, detail: "Includes repeat entries" },
+    { label: "Exits", value: report.records.length ? report.summary.exits : null, detail: "Includes repeat exits" },
+    { label: "Ticket scans", destination: "tickets", value: report.ticketScans.scans, detail: "All ticket types combined" },
   ] : [];
 
   return (
@@ -135,7 +180,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
                 aria-current={view === item.id ? "page" : undefined}
                 onClick={() => openView(item.id)}
               >
-                {item.label}
+                <SectionIcon view={item.id} />{item.label}
               </button>
             ))}
           </nav>
@@ -162,27 +207,11 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
           ) : <SelectDate
             value={date || latest}
             latest={latest}
-            onChange={(nextDate) => {
-              if (nextDate === date) return;
-              // Reinicio la simulación cuando cambio de día
-              setReplayStart(null);
-              setPaused(false);
-              setElapsed(0);
-              setReport(null);
-              setError("");
-              setLoading(true);
-              setDate(nextDate);
-            }}
+            onChange={changeDate}
           />}
-          {live && date && date !== latest && <button type="button" onClick={() => {
-            setReport(null);
-            setError("");
-            setLoading(true);
-            setDate("");
-          }}>Back to today</button>}
         </div>
 
-        <div className="demo-notice" role="note">
+        <div className={demo && !sparkDay && !replaying ? "demo-notice compact" : "demo-notice"}>
           <span className="notice-icon" aria-hidden="true">i</span>
           {live ? (
             <p>
@@ -238,11 +267,12 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
             <>
               <div className="metrics-grid">
                 {metrics.map((metric) => (
-                  <section className="metric-card" key={metric.label}>
-                    <h3>{metric.label}</h3>
-                    <p className="metric-value">{count(metric.value)}</p>
-                    <p className="metric-detail">{metric.detail}</p>
-                  </section>
+                  <button type="button" className="metric-card" key={metric.label}
+                    onClick={() => openView(metric.destination ?? "attendance", metric.inside ? "inside" : "flow")}>
+                    <span className="metric-label">{metric.label}<span aria-hidden="true">›</span></span>
+                    <span className="metric-value">{count(metric.value)}</span>
+                    <span className="metric-detail">{metric.detail}</span>
+                  </button>
                 ))}
               </div>
               <div className="overview-panels">
@@ -251,7 +281,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
               </div>
             </>
           )}
-          {report && view === "attendance" && <AttendancePanel report={report} mode={exportMode} />}
+          {report && view === "attendance" && <AttendancePanel report={report} mode={exportMode} initialMetric={attendanceMetric} />}
           {view === "tickets" && (
             <>
               {ticketScans && <TicketScanReport key={(sparkDay ? "import" : exportMode) + ticketScans.date} day={ticketScans} mode={sparkDay ? "import" : exportMode} />}

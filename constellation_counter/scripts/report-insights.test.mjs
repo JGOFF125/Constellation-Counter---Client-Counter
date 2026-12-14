@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeDemoReport } from "../lib/demo-data.ts";
 import { ticketScansCsv } from "../lib/daily-report-csv.ts";
-import { endTime, groupName, hourlyRows, peak, pieSlices, rankedGroups, share, ticketSelection, ticketTrend } from "../lib/report-insights.ts";
+import { endTime, groupName, hourlyRows, mapSlots, peak, pieSlices, rankedGroups, share, ticketSelection, ticketTrend } from "../lib/report-insights.ts";
 import { sparkUsageDay, summarizeSparkUsage } from "../lib/spark-usage-report.ts";
 
 const demo = makeDemoReport("2026-12-03");
@@ -52,4 +52,15 @@ test("simulated hours sum crossings and take the last occupancy instead of summi
   assert.equal(endTime(hours[6].time, 60), "16:00");
   assert.equal(peak([], row => row.entrants), undefined);
   assert.equal(peak([{ occupancy: null }], row => row.occupancy), undefined);
+});
+
+test("time maps distinguish a missing hour from an observed zero", () => {
+  const first = { time: "09:00", values: [3, 1] };
+  const last = { time: "11:00", values: [0, 0] };
+  assert.deepEqual(mapSlots([first, last], 60), [
+    { time: "09:00", row: first }, { time: "10:00", row: undefined }, { time: "11:00", row: last },
+  ]);
+  assert.equal(mapSlots(demo.records, 15).length, 28);
+  assert.equal(mapSlots([], 15).length, 0);
+  assert.equal(mapSlots([{ time: "23:45" }], 15).length, 1);
 });

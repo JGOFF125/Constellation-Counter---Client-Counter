@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { SparkUsageDay } from "@/lib/spark-usage-report";
 import { count, groupName, peak, pieSlices, rankedGroups, share, ticketSelection, ticketTrend, type SortOrder } from "@/lib/report-insights";
 import { downloadCsv, ticketScansCsv } from "@/lib/daily-report-csv";
@@ -33,7 +33,8 @@ function Categories({ day, selected, onChoose, onOpen, download }: {
   const groups = rankedGroups(day, order);
   const max = Math.max(1, ...groups.map(row => row.scans));
   return <FeaturePanel eyebrow="Admissions" title="Ticket scans by category"
-    description={`${count(day.scans)} scans across ${groups.length} report groups`}>
+    description={`${count(day.scans)} scans across ${groups.length} ticket types`}>
+    {!onOpen && display === "Bars" && <p className="category-hint">Select a bar to see when that ticket type was scanned.</p>}
     <div className="panel-controls">
       <Switcher label="Ticket chart" options={["Bars", "Pie", "Table"]} value={display} onChange={setDisplay} />
       {display !== "Pie" && <label>Sort by<select value={order} onChange={event => setOrder(event.target.value as SortOrder)}>
@@ -51,10 +52,9 @@ function Categories({ day, selected, onChoose, onOpen, download }: {
             <button type="button" key={group} aria-pressed={selected === group}
               onClick={() => onChoose(selected === group ? "" : group)}>{content}</button>;
         })}
-        {!onOpen && <p className="muted">Select a bar to filter the trend and export. Select it again to clear.</p>}
       </div> : <table className="report-table" aria-label="Daily scans by report group">
         <thead><tr>
-          <th scope="col" aria-sort={order === "name" ? "ascending" : undefined}>Report group</th>
+          <th scope="col" aria-sort={order === "name" ? "ascending" : undefined}>Ticket type</th>
           <th scope="col" aria-sort={order === "name" ? undefined : order === "most" ? "descending" : "ascending"}>Scans</th>
           <th scope="col">Share</th>
         </tr></thead>
@@ -70,6 +70,8 @@ export default function TicketScanReport({ day, mode, onOpen }: {
   day: SparkUsageDay; mode: string; onOpen?: () => void;
 }) {
   const [type, setType] = useState("");
+  const [display, setDisplay] = useState("Chart");
+  const trendPanel = useRef<HTMLDivElement>(null);
   const selected = day.groups.some(row => row.group === type) ? type : "";
   const filtered = ticketSelection(day, selected);
   const trend = ticketTrend(day, selected);
@@ -79,28 +81,39 @@ export default function TicketScanReport({ day, mode, onOpen }: {
     onClick={() => downloadCsv(`ticket-scans-${mode}-${day.date}${selected ? "-filtered" : ""}.csv`, ticketScansCsv(filtered, source))}>
     {selected ? "Download filtered CSV" : "Download ticket scans CSV"}
   </button>;
-  const categories = <Categories day={day} selected={selected} onChoose={setType} onOpen={onOpen} download={download} />;
+  function showTrend(group: string) {
+    setType(group);
+    if (window.matchMedia("(max-width: 1100px)").matches) {
+      trendPanel.current?.focus({ preventScroll: true });
+      trendPanel.current?.scrollIntoView({ block: "start" });
+    }
+  }
+  const categories = <Categories day={day} selected={selected} onChoose={showTrend} onOpen={onOpen} download={download} />;
   if (onOpen) return categories;
 
   return <>
     <div className="ticket-layout">
+      <div className="ticket-trend" tabIndex={-1} ref={trendPanel}>
+        <FeaturePanel eyebrow="Every 15 minutes" title="Scans over time"
+          description="Counts include repeat scans. Choose a ticket type to see when it was busiest.">
+          <div className="panel-controls ticket-filter">
+            <label>Ticket type<select value={selected} onChange={event => setType(event.target.value)}>
+              <option value="">All ticket types</option>
+              {rankedGroups(day, "name").map(({ group }) => <option value={group} key={group}>{groupName(group)}</option>)}
+            </select></label>
+            {selected && <button className="text-action" type="button" onClick={() => setType("")}>Clear filter</button>}
+          </div>
+          <Switcher label="Ticket trend" options={["Chart", "Time map"]} value={display} onChange={setDisplay} />
+          <Trend date={day.date} points={trend} interval={15} label="Ticket scans by interval"
+            ticketType={selected ? groupName(selected) : "All ticket types"} labels={["Scans"]} map={display === "Time map"} />
+          <div className="insight-strip">
+            <span>Scans<strong>{count(filtered.scans)}</strong></span>
+            <span>Share of day<strong>{share(filtered.scans, day.scans)}</strong></span>
+            <span>Most scans<strong>{busiest ? count(busiest.values[0]) + " at " + busiest.time : "None"}</strong></span>
+          </div>
+        </FeaturePanel>
+      </div>
       {categories}
-      <FeaturePanel eyebrow="15-minute intervals" title="Scans over time"
-        description="Each scan counts once, including repeat scans. These counts do not measure revenue.">
-        <div className="panel-controls">
-          <label>Ticket type<select value={selected} onChange={event => setType(event.target.value)}>
-            <option value="">All ticket types</option>
-            {rankedGroups(day, "name").map(({ group }) => <option value={group} key={group}>{groupName(group)}</option>)}
-          </select></label>
-          {selected && <button className="text-action" type="button" onClick={() => setType("")}>Clear filter</button>}
-        </div>
-        <Trend points={trend} interval={15} label="Ticket scans by interval" labels={["Scans"]} />
-        <div className="insight-strip">
-          <span>Scans<strong>{count(filtered.scans)}</strong></span>
-          <span>Share of day<strong>{share(filtered.scans, day.scans)}</strong></span>
-          <span>Most scans<strong>{busiest ? count(busiest.values[0]) + " at " + busiest.time : "None"}</strong></span>
-        </div>
-      </FeaturePanel>
     </div>
     <FeaturePanel eyebrow="Ticket details" title="15-minute breakdown"
       description={`${selected ? groupName(selected) : "All ticket types"} · ${count(filtered.scans)} scans · Newest first`}>
@@ -109,9 +122,9 @@ export default function TicketScanReport({ day, mode, onOpen }: {
         {download}
       </div>
       <details className="spark-export-intervals">
-        <summary>Show individual report groups by interval</summary>
+        <summary>Show scans by time and ticket type</summary>
         <table className="report-table report-table--scan-intervals" aria-label="15-minute scans by report group">
-          <thead><tr><th scope="col">From</th><th scope="col">Report group</th><th scope="col">Scans</th></tr></thead>
+          <thead><tr><th scope="col">From</th><th scope="col">Ticket type</th><th scope="col">Scans</th></tr></thead>
           <tbody>
             {!filtered.intervals.length && <tr><td colSpan={3}>No scans reported for this selection</td></tr>}
             {filtered.intervals.flatMap(({ time, groups }) => groups.map(({ group, scans }) => (

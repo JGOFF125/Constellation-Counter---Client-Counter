@@ -24,9 +24,11 @@ Restrict access to the private directory to the collector account and approved a
 
 Keep live mode off for this check. Open `/dashboard` on the demo deployment. The following checks use the included `Constellation-Counter-Synthetic-Import.csv` file. Use only synthetic data on a public demo.
 
+On phones, use the bottom navigation to move between reports. Tap the current section again to return to the date controls. The arrows next to the date move by day. The arrows beside the graph move between available readings.
+
 1. On Overview, switch Visitor flow to Table. The newest row should appear first. Under Ticket scans by category, try Bars, Pie and Table. The pie groups small categories together when there are more than five active types. The table lists every type.
-2. Start a simulated day and pause it. Move the time slider to 10:00 Calgary time. Attendance should have four complete 15-minute rows. Switch to Hourly for one complete row, then choose Full day for seven. This option combines demo intervals to preview the hourly counter format. In live mode the collector supplies the actual interval length.
-3. Under Ticket sales, import the included sample. Choose November 29, 2026. The full report should show 30 scans. Select Memberships to see 16 scans (53.3%), with 11 at 09:00 and five at 09:15. Download the filtered CSV and verify both rows. Clear the filter and verify the full total again.
+2. Start a simulated day and pause it. Move the time slider to 10:00 Calgary time. Attendance should have four complete 15-minute rows. Choose Attendance, then Table. Switch to Hourly for one complete row, then choose Full day for seven. Switch to Time map and select Exits to see the busiest departures. Each block shows a start time and count. A dash indicates an unavailable reading. This option combines demo intervals to preview the hourly counter format. In live mode the collector supplies the actual interval length.
+3. Under Ticket sales, import the included sample. Choose November 29, 2026. The full report should show 30 scans. Select Memberships and open Time map under Scans over time to see 16 scans (53.3%), with 11 at 09:00 and five at 09:15. Download the filtered CSV and verify both rows. Clear the filter and verify the full total again.
 4. Select November 30 and confirm 17 scans, then choose Use demo data. Importing a file affects only Ticket sales and stays in the browser.
 
 ## 2. Configure the Windows collector

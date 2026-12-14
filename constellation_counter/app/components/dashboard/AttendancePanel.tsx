@@ -15,7 +15,7 @@ function Readings({ rows, full }: { rows: LiveAttendance[]; full: boolean }) {
       <thead>
         <tr>
           <th scope="col" aria-sort={newest ? "descending" : "ascending"}>
-            {full ? <button type="button" onClick={() => setNewest(!newest)}>From {newest ? "↓" : "↑"}</button> : "From"}
+            {full ? <button type="button" onClick={() => setNewest(!newest)} aria-label={newest ? "Sort oldest first" : "Sort newest first"}>From {newest ? "↓" : "↑"}</button> : "From"}
           </th>
           <th scope="col">In</th><th scope="col">Out</th>
           {full && <th scope="col">Net</th>}
@@ -35,10 +35,12 @@ function Readings({ rows, full }: { rows: LiveAttendance[]; full: boolean }) {
   </>;
 }
 
-export default function AttendancePanel({ report, mode, onOpen }: {
+export default function AttendancePanel({ report, mode, onOpen, initialMetric = "flow" }: {
+  initialMetric?: "flow" | "inside";
   report: DemoReport | LiveReport; mode: string; onOpen?: () => void;
 }) {
-  const [display, setDisplay] = useState(onOpen ? "Chart" : "Entries & exits");
+  const [display, setDisplay] = useState("Chart");
+  const [metric, setMetric] = useState<"flow" | "inside" | "exits">(initialMetric);
   const [period, setPeriod] = useState("All day");
   const [hourly, setHourly] = useState(false);
   const full = !onOpen;
@@ -49,7 +51,8 @@ export default function AttendancePanel({ report, mode, onOpen }: {
   const busiest = peak(rows, row => row.entrants);
   const departures = peak(rows, row => row.exits);
   const inside = peak(rows, row => row.occupancy);
-  const occupancy = display === "Inside";
+  const occupancy = metric === "inside";
+  const map = display === "Time map";
   const intervalLabel = interval === 60 ? "Hourly" : "15-minute";
   const unknown = rows.some(row => row.occupancy === null);
   const download = <button className="download" type="button" disabled={!rows.length}
@@ -57,13 +60,18 @@ export default function AttendancePanel({ report, mode, onOpen }: {
       attendanceCsv({ ...report, records: rows, intervalMinutes: interval }))}>
     Download attendance CSV
   </button>;
-  return <>
+  return (
     <FeaturePanel eyebrow="People counter" title="Visitor flow"
-      description={`${intervalLabel} readings${busiest ? " · Most entries at " + busiest.time + " (" + count(busiest.entrants) + ")" : ""}`}>
+      description={`${intervalLabel} readings · ${period === "All day" ? "Calgary time" : period}${!full && busiest ? " · Most entries at " + busiest.time : ""}`}>
       <div className="panel-controls">
-        <Switcher label="Attendance view" options={full ? ["Entries & exits", "Inside"] : ["Chart", "Table"]}
-          value={display} onChange={setDisplay} />
+        <Switcher label="Attendance view" options={["Chart", "Time map", "Table"]} value={display} onChange={setDisplay} />
         {full && <div className="filters">
+          {display !== "Table" && <label className="measure-filter">Show<select value={!map && !occupancy ? "flow" : metric}
+            onChange={event => setMetric(event.target.value as typeof metric)}>
+            <option value="flow">{map ? "Entries" : "Entries & exits"}</option>
+            {map && <option value="exits">Exits</option>}
+            <option value="inside">People inside</option>
+          </select></label>}
           <label>Time of day<select value={period} onChange={event => setPeriod(event.target.value)}>
             <option>All day</option><option>Morning</option><option>Afternoon</option>
           </select></label>
@@ -74,13 +82,14 @@ export default function AttendancePanel({ report, mode, onOpen }: {
       </div>
       {!rows.length ? <p className="chart-empty">{period !== "All day" ? "No complete readings for this period" :
         interval === 60 ? "The first full hour ends at 10:00 Calgary time" : "Waiting for the first 15-minute reading"}</p>
-        : display === "Table" ? <Readings rows={rows} full={false} />
+        : display === "Table" ? <Readings rows={rows} full={full} />
         : <>
           {occupancy && rows.every(row => row.occupancy === null)
             ? <p className="chart-empty">No occupancy estimate for this period</p>
-            : <Trend key={period + interval + display} interval={interval}
+            : <Trend date={report.date} key={period + interval} interval={interval} map={map}
+              mapIndex={full ? (metric === "exits" ? 1 : 0) : undefined}
               label={occupancy ? "Estimated occupancy by interval" : "Entries and exits by interval"}
-              labels={occupancy ? ["Est. inside at end"] : ["Entries", "Exits"]}
+              labels={occupancy ? ["Estimated inside at end"] : ["Entries", "Exits"]}
               points={rows.map(row => ({ time: row.time, values: occupancy ? [row.occupancy] : [row.entrants, row.exits] }))} />}
           {full && <div className="insight-strip">
             <span>Most entries<strong>{busiest ? count(busiest.entrants) + " at " + busiest.time : "None"}</strong></span>
@@ -89,12 +98,10 @@ export default function AttendancePanel({ report, mode, onOpen }: {
           </div>}
         </>}
       {unknown && <p className="data-note">A dash means we can’t estimate occupancy. Check the opening count and any missing or inconsistent readings.</p>}
-      {onOpen && <div className="panel-actions"><button type="button" onClick={onOpen}>View attendance →</button>{download}</div>}
+      <div className="panel-actions">
+        {onOpen && <button type="button" onClick={onOpen}>View attendance →</button>}
+        {download}
+      </div>
     </FeaturePanel>
-    {full && rows.length > 0 && <FeaturePanel eyebrow="Attendance" title="Counter readings"
-      description={`${period} · ${rows.length} complete ${interval}-minute intervals · Calgary time`}>
-      <Readings rows={rows} full />
-      <div className="panel-actions">{download}</div>
-    </FeaturePanel>}
-  </>;
+  );
 }

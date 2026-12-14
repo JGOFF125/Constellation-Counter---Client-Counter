@@ -89,3 +89,15 @@ export function peak<T>(rows: T[], value: (row: T) => number | null) {
   return rows.reduce<T | undefined>((best, row) =>
     (value(row) ?? 0) > (best ? value(best) ?? 0 : 0) ? row : best, undefined);
 }
+
+// Dejo el hueco entre lecturas para que no se confunda con un cero
+export function mapSlots<T extends { time: string }>(points: T[], interval: number) {
+  if (!points.length || (interval !== 15 && interval !== 60)) return [];
+  const byTime = new Map(points.map(row => [row.time, row]));
+  const start = points[0].time;
+  const span = minutes(points.at(-1)!.time) - minutes(start);
+  return Array.from({ length: 1 + Math.floor(span / interval) }, (_, i) => {
+    const time = endTime(start, i * interval);
+    return { time, row: byTime.get(time) };
+  });
+}
