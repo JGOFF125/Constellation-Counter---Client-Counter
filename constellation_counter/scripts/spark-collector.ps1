@@ -117,7 +117,8 @@ function Get-SparkTraffic($Window) {
         $trafficIntervalMinutes = 60
         $locationJson = Require-Setting 'TRAFSYS_LOCATIONS'
         if (-not $locationJson.TrimStart().StartsWith('[')) { throw 'TRAFSYS_LOCATIONS must be a JSON array' }
-        $locations = @(ConvertFrom-Json -InputObject $locationJson)
+        $decodedLocations = ConvertFrom-Json -InputObject $locationJson
+        $locations = @($decodedLocations)
         if ($locations.Count -eq 0 -or @($locations | Where-Object { $_ -isnot [string] }).Count -gt 0) {
             throw 'Choose at least one Traf-Sys entrance location'
         }
