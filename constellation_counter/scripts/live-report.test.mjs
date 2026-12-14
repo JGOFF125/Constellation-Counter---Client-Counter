@@ -71,3 +71,35 @@ test("exports simulated and live data separately for Excel", () => {
   assert.match(ticketScansCsv(live.ticketScans, "Spark live"), /"Membership",5,"Spark live"/);
   assert.match(ticketScansCsv(demo.ticketScans, "Demo"), /"Demo"/);
 });
+
+test("uses hourly Traf-Sys readings alongside quarter-hour ticket scans", () => {
+  const hourly = {
+    ...snapshot,
+    openingOccupancy: 4,
+    collectedAt: "2026-07-08T16:15:00Z",
+    trafficIntervalMinutes: 60,
+    traffic: [{ time: "09:00", entrants: 19, exits: 5 }],
+  };
+  const report = liveReport(hourly, date, new Date("2026-07-08T16:16:00Z"));
+  assert.equal(report.intervalMinutes, 60);
+  assert.equal(report.summary.estimatedOccupancy, 18);
+  assert.equal(report.ticketScans.scans, 11);
+  assert.equal(report.incompleteAttendance, false);
+  assert.match(attendanceCsv(report), /"Spark live",60\r\n/);
+  assert.throws(() => liveReport({ ...hourly, traffic: [{ time: "09:15", entrants: 4, exits: 1 }] }, date, new Date("2026-07-08T16:16:00Z")));
+  assert.throws(() => liveReport({ ...hourly, collectedAt: snapshot.collectedAt }, date, now));
+  assert.throws(() => liveReport({ ...snapshot, trafficIntervalMinutes: 30 }, date, now));
+});
+
+test("keeps hourly gaps and missing opening occupancy visible", () => {
+  const report = liveReport({
+    ...snapshot,
+    collectedAt: "2026-07-08T18:20:00Z",
+    trafficIntervalMinutes: 60,
+    traffic: [{ time: "09:00", entrants: 10, exits: 3 }, { time: "11:00", entrants: 20, exits: 5 }],
+  }, date, new Date("2026-07-08T18:20:00Z"));
+  assert.equal(report.incompleteAttendance, true);
+  assert.equal(report.records[0].occupancy, 11);
+  assert.equal(report.records[1].occupancy, null);
+  assert.equal(report.summary.estimatedOccupancy, null);
+});

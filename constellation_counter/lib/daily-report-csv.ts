@@ -13,9 +13,9 @@ function csv(rows: (string | number)[][]) {
 
 export function attendanceCsv(report: DemoReport | LiveReport) {
   return csv([
-    ["Report date", "Interval start (local)", "Time zone", "Interval start (UTC)", "Entries", "Exits", "Estimated occupancy", "Source"],
+    ["Report date", "Interval start (local)", "Time zone", "Interval start (UTC)", "Entries", "Exits", "Estimated occupancy", "Source", "Interval minutes"],
     ...report.records.map(({ time, startsAt, entrants, exits, occupancy }) => [
-      report.date, time, report.timeZone, startsAt, entrants, exits, occupancy ?? "", report.source === "live" ? "Spark live" : "Demo",
+      report.date, time, report.timeZone, startsAt, entrants, exits, occupancy ?? "", report.source === "live" ? "Spark live" : "Demo", report.intervalMinutes,
     ]),
   ]);
 }

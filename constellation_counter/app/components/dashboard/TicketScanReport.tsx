@@ -24,6 +24,7 @@ const formatCount = (count: number) => count.toLocaleString("en-CA");
 
 // Activo el detalle de 15 minutos en la vista de boletos
 export default function TicketScanReport({ day, breakdown = false }: { day: SparkUsageDay; breakdown?: boolean }) {
+  const sortedGroups = day.groups.toSorted((a, b) => b.scans - a.scans || a.group.localeCompare(b.group, "en-CA"));
   return (
     <FeaturePanel
       eyebrow="Admissions"
@@ -31,9 +32,9 @@ export default function TicketScanReport({ day, breakdown = false }: { day: Spar
       description={`${formatCount(day.scans)} scans across ${day.groups.length} report groups`}
     >
       <table className="report-table" aria-label="Daily scans by report group">
-        <thead><tr><th scope="col">Report group</th><th scope="col">Scans</th></tr></thead>
+        <thead><tr><th scope="col">Report group</th><th scope="col" aria-sort="descending">Scans</th></tr></thead>
         <tbody>
-          {day.groups.map(({ group, scans }) => (
+          {sortedGroups.map(({ group, scans }) => (
             <tr key={group}><th scope="row">{groupName(group)}</th><td>{formatCount(scans)}</td></tr>
           ))}
         </tbody>

@@ -5,6 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+. (Join-Path $PSScriptRoot 'trafsys-traffic.ps1')
 
 function Require-Setting([string]$Name) {
     $value = [Environment]::GetEnvironmentVariable($Name)
@@ -74,28 +75,51 @@ WHERE ScanTime >= @From AND ScanTime < @Cutoff;
 
     # Recibo los conteos de las puertas que Spark quiere usar
     $stage = 'Traf-Sys feed'
-    $endpoint = Require-Https (Require-Setting 'SPARK_TRAFFIC_URL')
-    $url = New-Object UriBuilder $endpoint
-    if ($url.Query) { throw 'Provide the traffic endpoint without a query string' }
-    $url.Query = "date=$Date"
-    $trafficHeaders = @{ Accept = 'application/json' }
-    if ($env:SPARK_TRAFFIC_TOKEN) { $trafficHeaders.Authorization = "Bearer $env:SPARK_TRAFFIC_TOKEN" }
-    $feed = Invoke-RestMethod -UseBasicParsing -Uri $url.Uri -Headers $trafficHeaders -MaximumRedirection 0 -TimeoutSec 30
-    if ($feed.date -cne $Date -or $null -eq $feed.records -or $feed.records -isnot [System.Array]) {
-        throw 'Unexpected response from traffic feed'
-    }
-    $seen = @{}
-    $traffic = @(foreach ($row in $feed.records) {
-        if ($row.time -cnotmatch '^(09|1[0-5]):(00|15|30|45)$' -or
-            $row.entrants -isnot [ValueType] -or $row.exits -isnot [ValueType] -or
-            [string]$row.entrants -notmatch '^\d+$' -or [string]$row.exits -notmatch '^\d+$') {
-            throw 'Invalid interval from traffic feed'
+    $trafficIntervalMinutes = 15
+    $openingOccupancy = $null
+    $trafficSource = $env:SPARK_TRAFFIC_SOURCE
+    if ($trafficSource -eq 'trafsys') {
+        $trafficIntervalMinutes = 60
+        $locationJson = Require-Setting 'TRAFSYS_LOCATIONS'
+        if (-not $locationJson.TrimStart().StartsWith('[')) { throw 'TRAFSYS_LOCATIONS must be a JSON array' }
+        $locations = @(ConvertFrom-Json -InputObject $locationJson)
+        if ($locations.Count -eq 0 -or @($locations | Where-Object { $_ -isnot [string] }).Count -gt 0) {
+            throw 'Choose at least one Traf-Sys entrance location'
         }
-        if (($day + [TimeSpan]::ParseExact($row.time, 'hh\:mm', $culture)) -ge $cutoff) { continue }
-        if ($seen.ContainsKey($row.time)) { throw 'Duplicate interval from traffic feed' }
-        $seen[$row.time] = $true
-        @{ time = $row.time; entrants = [long]$row.entrants; exits = [long]$row.exits }
-    })
+        $traffic = @(Get-TrafSysTraffic -Day $day -Cutoff $cutoff -SiteCode (Require-Setting 'TRAFSYS_SITE_CODE') `
+            -Locations $locations -Username (Require-Setting 'TRAFSYS_USERNAME') -Password (Require-Setting 'TRAFSYS_PASSWORD'))
+        if (-not [string]::IsNullOrWhiteSpace($env:TRAFSYS_OPENING_OCCUPANCY)) {
+            if ($env:TRAFSYS_OPENING_OCCUPANCY -cnotmatch '^\d+$') { throw 'Invalid opening occupancy' }
+            $openingOccupancy = [long]$env:TRAFSYS_OPENING_OCCUPANCY
+        }
+    } elseif (-not $trafficSource -or $trafficSource -eq 'json') {
+        $endpoint = Require-Https (Require-Setting 'SPARK_TRAFFIC_URL')
+        $url = New-Object UriBuilder $endpoint
+        if ($url.Query) { throw 'Provide the traffic endpoint without a query string' }
+        $url.Query = "date=$Date"
+        $trafficHeaders = @{ Accept = 'application/json' }
+        if ($env:SPARK_TRAFFIC_TOKEN) { $trafficHeaders.Authorization = "Bearer $env:SPARK_TRAFFIC_TOKEN" }
+        $feed = Invoke-RestMethod -UseBasicParsing -Uri $url.Uri -Headers $trafficHeaders -MaximumRedirection 0 -TimeoutSec 30
+        if ($feed.date -cne $Date -or $null -eq $feed.records -or $feed.records -isnot [System.Array]) {
+            throw 'Unexpected response from traffic feed'
+        }
+        $seen = @{}
+        $traffic = @(foreach ($row in $feed.records) {
+            if ($row.time -cnotmatch '^(09|1[0-5]):(00|15|30|45)$' -or
+                $row.entrants -isnot [ValueType] -or $row.exits -isnot [ValueType] -or
+                [string]$row.entrants -notmatch '^\d+$' -or [string]$row.exits -notmatch '^\d+$') {
+                throw 'Invalid interval from traffic feed'
+            }
+            if (($day + [TimeSpan]::ParseExact($row.time, 'hh\:mm', $culture)) -ge $cutoff) { continue }
+            if ($seen.ContainsKey($row.time)) { throw 'Duplicate interval from traffic feed' }
+            $seen[$row.time] = $true
+            @{ time = $row.time; entrants = [long]$row.entrants; exits = [long]$row.exits }
+        })
+        $openingOccupancy = $feed.openingOccupancy
+    } else {
+        throw 'Choose trafsys or json for SPARK_TRAFFIC_SOURCE'
+    }
+
     foreach ($row in $tickets) {
         if ($row.ScanTime -notmatch "^$Date (09|1[0-5]):(00|15|30|45):00$" -or
             [string]::IsNullOrWhiteSpace($row.ReportGroup) -or $row.Qty -lt 0) {
@@ -108,12 +132,13 @@ WHERE ScanTime >= @From AND ScanTime < @Cutoff;
         collectedAt = [DateTime]::UtcNow.ToString('o', $culture)
         ticketRows = $tickets
         traffic = $traffic
+        trafficIntervalMinutes = $trafficIntervalMinutes
     }
-    if ($null -ne $feed.openingOccupancy) {
-        if ($feed.openingOccupancy -isnot [ValueType] -or [string]$feed.openingOccupancy -notmatch '^\d+$') {
+    if ($null -ne $openingOccupancy) {
+        if ($openingOccupancy -isnot [ValueType] -or [string]$openingOccupancy -notmatch '^\d+$' -or $openingOccupancy -gt 9007199254740991) {
             throw 'Invalid opening occupancy'
         }
-        $report.openingOccupancy = [long]$feed.openingOccupancy
+        $report.openingOccupancy = [long]$openingOccupancy
     }
 
     # Reemplazo el reporte del dia solo cuando las dos fuentes respondieron

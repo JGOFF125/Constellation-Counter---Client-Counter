@@ -25,13 +25,16 @@ function validCount(value: unknown): value is number {
 export function liveReport(payload: unknown, date: string, now = new Date()) {
   if (!isReportDate(date) || !payload || typeof payload !== "object") throw new Error("Invalid live report");
   const input = payload as Record<string, unknown>;
+  const intervalMinutes = input.trafficIntervalMinutes === undefined ? 15 : input.trafficIntervalMinutes;
+  if (intervalMinutes !== 15 && intervalMinutes !== 60) throw new Error("Invalid visitor interval length");
+  const intervalDuration = intervalMinutes * 60_000;
   const collectedAt = input.collectedAt;
   const today = liveDate(now);
   const time = calgaryClock.format(now);
   if (input.schemaVersion !== 1 || input.date !== date || typeof collectedAt !== "string" ||
     !Number.isFinite(Date.parse(collectedAt)) || Date.parse(collectedAt) > +now + 120_000 ||
     liveDate(new Date(collectedAt)) < date || !Array.isArray(input.traffic) ||
-    !Array.isArray(input.ticketRows) || input.traffic.length > 28 || input.ticketRows.length > 50_000) {
+    !Array.isArray(input.ticketRows) || input.traffic.length > 420 / intervalMinutes || input.ticketRows.length > 50_000) {
     throw new Error("Invalid live report");
   }
 
@@ -40,9 +43,10 @@ export function liveReport(payload: unknown, date: string, now = new Date()) {
   // Valido cada intervalo antes de mostrar los datos de Spark
   const records: LiveAttendance[] = input.traffic.map((row) => {
     if (!row || typeof row.time !== "string" || !interval.test(row.time) ||
+      (intervalMinutes === 60 && !row.time.endsWith(":00")) ||
       !validCount(row.entrants) || !validCount(row.exits)) throw new Error("Invalid visitor interval");
     const startsAt = new Date(date + "T" + row.time + ":00" + offset).toISOString();
-    if (Date.parse(startsAt) + 900_000 > +now) throw new Error("Unfinished visitor interval");
+    if (Date.parse(startsAt) + intervalDuration > +now) throw new Error("Unfinished visitor interval");
     return { time: row.time, startsAt, entrants: row.entrants, exits: row.exits, occupancy: null };
   }).sort((a, b) => a.time.localeCompare(b.time));
   if (new Set(records.map((row) => row.time)).size !== records.length) throw new Error("Duplicate visitor interval");
@@ -56,7 +60,7 @@ export function liveReport(payload: unknown, date: string, now = new Date()) {
       occupancy = validCount(estimate) ? estimate : null;
     }
     row.occupancy = occupancy;
-    expected += 900_000;
+    expected += intervalDuration;
   }
 
   const ticketRows = input.ticketRows as Pick<SparkUsageRow, "ScanTime" | "ReportGroup" | "Qty">[];
@@ -71,14 +75,16 @@ export function liveReport(payload: unknown, date: string, now = new Date()) {
   const exits = records.reduce((sum, row) => sum + row.exits, 0);
   if (!validCount(entrants) || !validCount(exits)) throw new Error("Invalid visitor totals");
 
-  const finalInterval = date + "T15:45:00" + offset;
+  const opening = +new Date(date + "T09:00:00" + offset);
+  const closing = +new Date(date + "T16:00:00" + offset);
   const closed = date < today || (date === today && time >= "16:30");
-  const through = Math.min(+now, +new Date(finalInterval) + 900_000);
-  const expectedCount = Math.max(0, Math.min(28, Math.floor((through - +new Date(date + "T09:00:00" + offset)) / 900_000)));
+  // Doy el mismo margen de 15 minutos para recibir la lectura de cada puerta
+  const through = Math.min(+now - (closed ? 0 : 900_000), closing);
+  const expectedCount = Math.max(0, Math.floor((through - opening) / intervalDuration));
   return {
-    source: "live" as const, date, timeZone, records, ticketScans, collectedAt,
+    source: "live" as const, date, timeZone, intervalMinutes, records, ticketScans, collectedAt,
     delayed: !closed && +now - Date.parse(collectedAt) > 20 * 60_000,
-    incompleteAttendance: records.length < Math.max(0, expectedCount - (closed ? 0 : 1)),
+    incompleteAttendance: records.filter((row) => Date.parse(row.startsAt) + intervalDuration <= through).length < expectedCount,
     summary: { entrants, exits, estimatedOccupancy: records.at(-1)?.occupancy ?? null },
   };
 }

@@ -29,19 +29,20 @@ function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; fu
   );
   // Pongo la última lectura arriba
   const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
+  const intervalLabel = report.intervalMinutes === 60 ? "Hourly" : "15-minute";
 
   return (
     <FeaturePanel
       eyebrow="People counter"
       title="Visitor flow"
-      description={busiest ? `15-minute readings · Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
+      description={busiest ? `${intervalLabel} readings · Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
     >
       <table className="report-table report-table--attendance">
         <thead>
           <tr><th scope="col">From</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Est. inside</th></tr>
         </thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={4}>Waiting for the first 15-minute reading</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={4}>Waiting for the first {report.intervalMinutes}-minute reading</td></tr>}
           {rows.map((row) => (
             <tr key={row.startsAt}>
               <th scope="row"><time dateTime={row.startsAt}>{row.time}</time></th>
@@ -206,7 +207,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
           {live ? (
             <p>
               <strong>Spark live data</strong>
-              <span>9:00 am to 4:00 pm Calgary time · 15-minute readings</span>
+              <span>9:00 am to 4:00 pm Calgary time · {liveDay ? `${liveDay.intervalMinutes}-minute attendance and ` : ""}15-minute ticket scans</span>
               {liveDay && <span>Last received {calgaryTime.format(new Date(liveDay.collectedAt))} Calgary time</span>}
             </p>
           ) : sparkDay ? (

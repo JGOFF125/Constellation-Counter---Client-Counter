@@ -34,6 +34,7 @@ jobs:
           $null = [System.Management.Automation.Language.Parser]::ParseFile(
             (Resolve-Path scripts/publish-live-report.ps1).Path, [ref] $null, [ref] $parseErrors)
           if ($parseErrors) { throw ($parseErrors -join "`n") }
+          & ./scripts/trafsys-traffic.test.ps1
       - run: npm run build
       - name: Package the standalone server
         run: bash scripts/package-azure-pilot.sh "$RUNNER_TEMP/constellation-azure.zip"
