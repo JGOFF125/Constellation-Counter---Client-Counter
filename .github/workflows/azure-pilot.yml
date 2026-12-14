@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: constellation_counter/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: node --test scripts/live-report.test.mjs
+      - run: node --test scripts/live-report.test.mjs scripts/live-auth.test.mjs
       - name: Check the Windows collector script
         shell: pwsh
         run: |
@@ -101,6 +101,7 @@ jobs:
         env:
           CONSTELLATION_MODE: live
           WEBSITE_INSTANCE_ID: smoke-test
+          WEBSITE_AUTH_ENABLED: "false"
           HOSTNAME: "127.0.0.1"
           PORT: "3001"
         run: |
@@ -111,6 +112,8 @@ jobs:
           base_url="http://$HOSTNAME:$PORT"
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 "$base_url/dashboard" -o /dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base_url/api/live/report")" = 401
+          principal=$(printf '%s' '{"auth_typ":"aad","claims":[{"typ":"sub","val":"synthetic"}]}' | base64 -w0)
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H "x-ms-client-principal: $principal" "$base_url/api/live/report")" = 401
       - uses: actions/upload-artifact@v4
         with:
           name: constellation-azure

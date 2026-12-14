@@ -45,7 +45,7 @@ powershell.exe -NoProfile -File .\save-spark-secret.ps1 -Source Sql -SecretDirec
 powershell.exe -NoProfile -File .\save-spark-secret.ps1 -Source StorageWrite -SecretDirectory $private
 ```
 
-Prompts hide passwords. Windows protects the encrypted files for the account that generated them. If the task account or computer changes, create new encrypted files from that account on the new computer. The helper refuses to create credential files on Linux or macOS. Keep the files private even though their credential values are encrypted.
+Prompts hide passwords. Windows encrypts the passwords for the account that generated the files. If the task account or computer changes, create new encrypted files from that account on the new computer. The helper refuses to create credential files on Linux or macOS. Keep the files private even though their credential values are encrypted.
 
 ## 3. Run independent read-only checks
 
@@ -70,7 +70,7 @@ A completed 9 am–4 pm Calgary day has up to seven complete hourly Traf-Sys rea
 
 Brian or an approved administrator can use an existing Spark subscription. Configure an Azure App Service for Linux using Node.js 24 LTS and select an approved plan appropriate to the internal staff traffic. Create or select approved private Azure Blob Storage. Use separate narrowly scoped, expiring read and write credentials; disable anonymous blob access and do not put storage credentials in public code. The collector requires write access to the report container; the app requires read access.
 
-The app's settings:
+First configure authentication with an approved Spark tenant and staff assignments. Keep live mode off until access is verified. The app's settings:
 
 | Name | Value |
 | --- | --- |
@@ -79,7 +79,7 @@ The app's settings:
 | LIVE_BLOB_READ_SAS | Read-only SAS |
 | SCM_DO_BUILD_DURING_DEPLOYMENT | false |
 
-Use Azure's application settings (or an approved secure secret reference) for the read SAS. Enable HTTPS and configure App Service Authentication with Spark's Microsoft Entra tenant. **Require sign-in on all application routes and restrict access to approved Spark staff.** A tenant-wide login alone isn't sufficient for restricting staff access. Use the approved staff group or individual assignments in Spark's enterprise application, and verify authorization. Do not expose the live application before authentication and network settings have been verified.
+Use Azure's application settings (or an approved secure secret reference) for the read SAS. Enable HTTPS and configure App Service Authentication with Spark's Microsoft Entra tenant. **Require sign-in on all application routes and restrict access to approved Spark staff.** The live endpoint also checks the platform-provided authentication-enabled flag and Microsoft identity; do not manually set Azure’s read-only WEBSITE_AUTH_ENABLED setting. A tenant-wide login alone isn't sufficient for restricting staff access. Use the approved staff group or individual assignments in Spark's enterprise application, and verify authorization. Do not expose the live application before authentication and network settings have been verified.
 
 Set the startup command to `HOSTNAME=0.0.0.0 node server.js`. Deploy the inner web archive from the Azure CLI in an approved session:
 

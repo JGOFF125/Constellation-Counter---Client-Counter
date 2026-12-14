@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { isReportDate } from "@/lib/demo-data";
 import { liveDate, liveReport } from "@/lib/live-report";
+import { hasAzureStaffIdentity } from "@/lib/live-auth";
 
 const headers = { "Cache-Control": "private, no-store" };
 const reply = (data: unknown, status = 200) => Response.json(data, { headers, status });
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
   if (process.env.CONSTELLATION_MODE !== "live") return reply({ message: "Live reporting is disabled" }, 404);
 
   // Solo Azure agrega este encabezado al validar la cuenta del equipo
-  if (!process.env.WEBSITE_INSTANCE_ID || !request.headers.get("x-ms-client-principal")) {
+  if (!hasAzureStaffIdentity(request.headers)) {
     return reply({ message: "Sign in with your Spark staff account" }, 401);
   }
 
