@@ -11,7 +11,7 @@ function csv(rows: (string | number)[][]) {
   }).join(",")).join("\r\n") + "\r\n";
 }
 
-export function attendanceCsv(report: Pick<DemoReport | LiveReport, "date" | "source" | "timeZone" | "intervalMinutes" | "records">) {
+export function attendanceCsv(report: DemoReport | LiveReport) {
   return csv([
     ["Report date", "Interval start (local)", "Time zone", "Interval start (UTC)", "Entries", "Exits", "Estimated occupancy", "Source", "Interval minutes"],
     ...report.records.map(({ time, startsAt, entrants, exits, occupancy }) => [

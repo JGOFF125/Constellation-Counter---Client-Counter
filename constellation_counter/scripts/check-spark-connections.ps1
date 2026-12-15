@@ -43,15 +43,7 @@ foreach ($check in $checks) {
             $expected = [int][Math]::Floor(($window.Cutoff - $window.From).TotalMinutes / $traffic.IntervalMinutes)
             if ($count -eq 0) { throw 'No complete selected entrance readings' }
             Write-Output "Traf-Sys OK: $count/$expected completed $($traffic.IntervalMinutes)-minute intervals for $($window.Date)"
-            if ($count -lt $expected) {
-                $available = @($traffic.Rows | ForEach-Object { $_.time })
-                $missing = @(for ($i = 0; $i -lt $expected; $i++) {
-                    $time = $window.From.AddMinutes($i * $traffic.IntervalMinutes).ToString('HH:mm', [Globalization.CultureInfo]::InvariantCulture)
-                    if ($time -notin $available) { $time }
-                })
-                Write-Warning ("Check selected doors for missing Calgary intervals starting at " + ($missing -join ', '))
-                $failed = $true
-            }
+            if ($count -lt $expected) { Write-Warning 'Some selected entrance readings are missing. Check doors and interval coverage.'; $failed = $true }
         } else {
             Import-SparkSecrets $SecretDirectory 'Sql'
             $tickets = @(Get-SparkTicketRows $window)

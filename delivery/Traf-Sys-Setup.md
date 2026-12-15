@@ -30,8 +30,6 @@ The endpoint is https://portal.trafnet.com/dataservice/trafsysdata.asmx. The pub
 
 Choose only the building entrance counters Brian confirms. Internal exhibit counters can inflate building occupancy and must be left out unless Spark confirms they represent an actual boundary crossing. If one selected location has no row for an hour, the collector omits that hour instead of treating it as zero. An observed zero is kept. The first complete hour starts at 9 am and ends at 10 am Calgary time. The last starts at 3 pm and ends at 4 pm. Confirm the time zone and hour-ending convention with Spark before operational use.
 
-Before the first hour ends, a ticket report can arrive without a completed entrance reading. Starting at the 10:15 Calgary collection, a response with no complete hours for the chosen doors fails validation and leaves the previous snapshot in place. The scheduled task must alert IT on failure. If only some hours are missing, the dashboard shows the available readings with a warning. Run the read-only TrafSys check in START-HERE.md to identify missing interval start times on a completed day.
-
 The alternative normalized JSON feed stays available with `SPARK_TRAFFIC_SOURCE=json` or the setting omitted.
 
 ## Password rotation
