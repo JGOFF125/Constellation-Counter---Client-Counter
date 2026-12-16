@@ -112,7 +112,7 @@ try {
         @{ ScanTime = '2026-01-15 09:15:00'; ReportGroup = 'ADM-PAID'; Qty = 3 }
     )
     Assert-Fails { Assert-SparkTraffic @{ Rows = @(); IntervalMinutes = 60 } $window }
-    Assert-SparkTraffic @{ Rows = @(); IntervalMinutes = 60 } $summer
+    Assert-SparkTraffic @{ Rows = @(); IntervalMinutes = 60 } (Get-ReportWindow -NowUtc (Utc '2026-07-08T15:19:00Z'))
     Assert-Fails { Assert-SparkTicketRows @(@{ ScanTime = '2026-01-15 09:00:00'; ReportGroup = 'ADM-PAID'; Qty = 1; ScannedNetCents = -1 }) $window }
     $report = New-SparkReport -Window $window -Tickets $tickets -Traffic $traffic -CollectedAtUtc (Utc '2026-01-15T19:07:00Z')
     Assert-Fails { New-SparkReport -Window $window -Tickets @(@{ ScanTime = '2026-01-15 12:00:00'; ReportGroup = 'ADM-PAID'; Qty = 1 }) -Traffic $traffic }
