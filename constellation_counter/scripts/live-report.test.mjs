@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { attendanceCsv, ticketScansCsv } from "../lib/daily-report-csv.ts";
 import { makeDemoReport } from "../lib/demo-data.ts";
 import { liveDate, liveReport } from "../lib/live-report.ts";
+import { parseSparkUsage } from "../lib/spark-usage.ts";
+import { ticketValue, previousDate } from "../lib/ticket-value.ts";
+import { replayReport } from "../lib/demo-replay.ts";
 
 const date = "2026-07-08";
 const now = new Date("2026-07-08T15:35:00Z");
@@ -102,4 +105,56 @@ test("keeps hourly gaps and missing opening occupancy visible", () => {
   assert.equal(report.records[0].occupancy, 11);
   assert.equal(report.records[1].occupancy, null);
   assert.equal(report.summary.estimatedOccupancy, null);
+});
+
+
+const header = "ScanTime,AccessCode,AccessCodeName,ReportGroup,Qty";
+test("prices only recognized paid scans and keeps every category", () => {
+  const [day] = parseSparkUsage([
+    header,
+    "2026-07-08 09:00:00,1,ADMISSION ADULT,ADM-PAID,2",
+    "2026-07-08 09:00:00,2,ADMISSION ADULT,CONNECTIONS,3",
+    "2026-07-08 09:15:00,3,FAIR ENTRY CHILD TIMED,ADM-PAID,1",
+    "2026-07-08 09:15:00,4,OTHER,ADM-PAID,2",
+  ].join("\n"));
+  const value = ticketValue(day);
+  assert.equal(value.counted, 3);
+  assert.equal(value.cents, 7414);
+  assert.equal(value.total, 8);
+  assert.equal(value.recorded, false);
+  assert.equal(ticketValue(day, "09:15").cents, 6790);
+});
+
+test("uses complete row totals once even on multiple scans and accepts confirmed free passes", () => {
+  const rows = [
+    header + ",ScannedNetCents",
+    "2026-07-08 09:00:00,1,ADMISSION ADULT,ADM-PAID,2,5010",
+    "2026-07-08 09:00:00,2,OTHER,CONNECTIONS,3,0",
+  ].join("\n");
+  const value = ticketValue(parseSparkUsage(rows)[0]);
+  assert.equal(value.recorded, true);
+  assert.equal(value.cents, 5010);
+  assert.equal(value.counted, 5);
+  for (const bad of ["", "-10", "4.55", "9007199254740992"]) {
+    assert.throws(() => parseSparkUsage(rows.slice(0, -1) + bad));
+  }
+  const report = liveReport({...snapshot, ticketCutoff: "09:30",
+    ticketRows: snapshot.ticketRows.map(r => ({...r, ScannedNetCents: 100}))}, date, now);
+  assert.equal(ticketValue(report.ticketScans).cents, 200);
+  assert.throws(() => liveReport({...snapshot, ticketCutoff: "09:15"}, date, now));
+  assert.throws(() => liveReport({...snapshot, ticketCutoff: "16:00"}, date, now));
+});
+
+test("replay value includes only completed intervals and compares the prior calendar date", () => {
+  assert.equal(previousDate("2026-01-01"), "2025-12-31");
+  assert.equal(previousDate("2024-03-01"), "2024-02-29");
+  const demo = makeDemoReport(date);
+  for (let n = 0; n <= 28; n++) {
+    const before = demo.records[n]?.time ?? "16:00";
+    const partial = replayReport(demo, n * 15);
+    assert.deepEqual(ticketValue(partial.ticketScans), ticketValue(demo.ticketScans, before));
+    assert.equal(partial.records.length, n);
+    assert.equal(ticketValue(partial.ticketScans).counted,
+      partial.ticketScans.groups.find(g => g.group === "ADM-PAID").scans);
+  }
 });

@@ -49,6 +49,10 @@ function Assert-SparkTicketRows($Tickets, $Window) {
             [string]::IsNullOrWhiteSpace($row.ReportGroup) -or
             $row.Qty -isnot [ValueType] -or [string]$row.Qty -notmatch '^\d+$' -or
             $row.Qty -gt 9007199254740991) { throw 'Invalid ticket scan row' }
+        if ($null -ne $row.ScannedNetCents -and ([string]$row.ScannedNetCents -notmatch '^\d+$' -or
+            $row.ScannedNetCents -gt 9007199254740991 -or ($row.Qty -eq 0 -and $row.ScannedNetCents -ne 0))) {
+            throw 'Invalid scanned amount'
+        }
         $start = [DateTime]::ParseExact($row.ScanTime, 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
         if ($start -lt $Window.From -or $start.AddMinutes(15) -gt $Window.Cutoff) { throw 'Unfinished ticket interval' }
     }
@@ -84,8 +88,12 @@ function Get-SparkTicketRows($Window) {
         $sql.Open()
         $command = $sql.CreateCommand()
         $command.CommandTimeout = 60
+        $amountColumn = ''
+        if ($env:SPARK_SQL_NET_COLUMN) {
+            $amountColumn = ', ' + (Quote-Identifier $env:SPARK_SQL_NET_COLUMN)
+        }
         $command.CommandText = @"
-SELECT CONVERT(char(19), ScanTime, 120), ReportGroup, Qty
+SELECT CONVERT(char(19), ScanTime, 120), ReportGroup, Qty, AccessCodeName$amountColumn
 FROM $schema.$view
 WHERE ScanTime >= @From AND ScanTime < @Cutoff;
 "@
@@ -94,7 +102,15 @@ WHERE ScanTime >= @From AND ScanTime < @Cutoff;
         $reader = $command.ExecuteReader()
         try {
             $tickets = @(while ($reader.Read()) {
-                @{ ScanTime = $reader.GetString(0); ReportGroup = $reader.GetString(1); Qty = [long]$reader.GetValue(2) }
+                $ticket = @{ ScanTime = $reader.GetString(0); ReportGroup = $reader.GetString(1); Qty = [long]$reader.GetValue(2) }
+                if ($amountColumn) {
+                    $amount = $reader.GetValue(4)
+                    if ($amount -isnot [int] -and $amount -isnot [long]) { throw 'Expected integer cents for each scan row' }
+                    $ticket.ScannedNetCents = $amount
+                } elseif ($ticket.ReportGroup.Trim() -eq 'ADM-PAID' -and -not $reader.IsDBNull(3)) {
+                    $ticket.AccessCodeName = $reader.GetString(3)
+                }
+                $ticket
             })
         } finally { $reader.Dispose(); $command.Dispose() }
     } finally { $sql.Dispose() }
@@ -162,6 +178,9 @@ function Get-SparkTraffic($Window) {
 
 function Assert-SparkTraffic($Traffic, $Window) {
     if ($Traffic.IntervalMinutes -notin @(15, 60)) { throw 'Invalid traffic interval length' }
+    if ($Traffic.Rows.Count -eq 0 -and $Window.Cutoff -ge $Window.From.AddMinutes($Traffic.IntervalMinutes)) {
+        throw 'No entrance readings for any completed interval'
+    }
     if ($Traffic.Rows.Count -gt (420 / $Traffic.IntervalMinutes)) { throw 'Too many traffic intervals' }
     $seen = @{}
     foreach ($row in $Traffic.Rows) {
@@ -193,6 +212,7 @@ function New-SparkReport {
         date = $Window.Date
         collectedAt = $CollectedAtUtc.ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture)
         ticketRows = @($Tickets)
+        ticketCutoff = $Window.Cutoff.ToString('HH:mm', [Globalization.CultureInfo]::InvariantCulture)
         traffic = @($Traffic.Rows)
         trafficIntervalMinutes = $Traffic.IntervalMinutes
     }

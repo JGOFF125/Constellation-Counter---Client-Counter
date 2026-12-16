@@ -63,12 +63,20 @@ export function liveReport(payload: unknown, date: string, now = new Date()) {
     expected += intervalDuration;
   }
 
-  const ticketRows = input.ticketRows as Pick<SparkUsageRow, "ScanTime" | "ReportGroup" | "Qty">[];
+  const ticketRows = input.ticketRows as Omit<SparkUsageRow, "AccessCode">[];
   if (ticketRows.some((row) => !row || typeof row.ScanTime !== "string" ||
     !row.ScanTime.startsWith(date + " ") || !interval.test(row.ScanTime.slice(11, 16)) ||
     typeof row.ReportGroup !== "string" || !validCount(row.Qty) ||
     Date.parse(row.ScanTime.replace(" ", "T") + offset) + 900_000 > +now)) {
     throw new Error("Invalid ticket interval");
+  }
+  const collected = calgaryClock.format(new Date(collectedAt));
+  const cutoff = liveDate(new Date(collectedAt)) > date || collected >= "16:00" ? "16:00"
+    : collected.slice(0, 3) + String(Math.floor(Number(collected.slice(3)) / 15) * 15).padStart(2, "0");
+  const ticketCutoff = input.ticketCutoff ?? cutoff;
+  if (typeof ticketCutoff !== "string" || (ticketCutoff !== "16:00" && !interval.test(ticketCutoff)) ||
+      ticketCutoff > cutoff || ticketRows.some(row => row.ScanTime.slice(11, 16) >= ticketCutoff)) {
+    throw new Error("Invalid ticket cutoff");
   }
   const ticketScans = summarizeSparkUsage(ticketRows)[0] ?? sparkUsageDay(date, []);
   const entrants = records.reduce((sum, row) => sum + row.entrants, 0);
@@ -82,7 +90,7 @@ export function liveReport(payload: unknown, date: string, now = new Date()) {
   const through = Math.min(+now - (closed ? 0 : 900_000), closing);
   const expectedCount = Math.max(0, Math.floor((through - opening) / intervalDuration));
   return {
-    source: "live" as const, date, timeZone, intervalMinutes, records, ticketScans, collectedAt,
+    source: "live" as const, date, timeZone, intervalMinutes, records, ticketScans, collectedAt, ticketCutoff,
     delayed: !closed && +now - Date.parse(collectedAt) > 20 * 60_000,
     incompleteAttendance: records.filter((row) => Date.parse(row.startsAt) + intervalDuration <= through).length < expectedCount,
     summary: { entrants, exits, estimatedOccupancy: records.at(-1)?.occupancy ?? null },

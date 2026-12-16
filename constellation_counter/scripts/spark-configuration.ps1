@@ -5,7 +5,7 @@ function Import-SparkConfiguration([string]$ConfigPath) {
     if ($null -eq $config -or $config -isnot [pscustomobject]) { throw 'Expected a configuration object' }
     $allowed = @(
         'SPARK_SQL_SERVER', 'SPARK_SQL_DATABASE', 'SPARK_SQL_SCHEMA', 'SPARK_SQL_VIEW',
-        'SPARK_SQL_AUTH', 'SPARK_TRAFFIC_SOURCE', 'TRAFSYS_SITE_CODE', 'TRAFSYS_LOCATIONS',
+        'SPARK_SQL_AUTH', 'SPARK_SQL_NET_COLUMN', 'SPARK_TRAFFIC_SOURCE', 'TRAFSYS_SITE_CODE', 'TRAFSYS_LOCATIONS',
         'TRAFSYS_OPENING_OCCUPANCY', 'SPARK_TRAFFIC_URL', 'LIVE_BLOB_CONTAINER_URL'
     )
     $values = @{}

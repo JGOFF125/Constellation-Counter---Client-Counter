@@ -16,6 +16,8 @@ test("the Windows collector payload reaches the report and both Excel exports", 
     [["09:00", 20, 5, 19], ["11:00", 0, 0, null]]);
   assert.equal(report.summary.estimatedOccupancy, null);
   assert.equal(report.ticketScans.scans, 20);
+  assert.equal(report.ticketCutoff, "12:00");
+  assert.equal(report.ticketScans.intervals.at(-1).values[0].cents, 12 * 3395);
   assert.deepEqual(Object.fromEntries(report.ticketScans.groups.map(({ group, scans }) => [group, scans])),
     { "ADM-PAID": 15, MEMBERSHIP: 5 });
   assert.match(attendanceCsv(report), /"09:00".*,20,5,19,"Spark live",60/);

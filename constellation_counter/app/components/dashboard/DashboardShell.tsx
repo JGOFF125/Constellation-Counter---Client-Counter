@@ -7,6 +7,8 @@ import type { LiveReport } from "@/lib/live-report";
 import { replayClock, replayDuration, replayReport } from "@/lib/demo-replay";
 import { attendanceCsv, downloadCsv, ticketScansCsv } from "@/lib/daily-report-csv";
 import type { SparkUsageDay } from "@/lib/spark-usage-report";
+import AttendanceCharts from "./AttendanceCharts";
+import TicketValue from "./TicketValue";
 import FeaturePanel from "./FeaturePanel";
 import SparkTicketScans from "./SparkTicketScans";
 import TicketScanReport from "./TicketScanReport";
@@ -24,6 +26,7 @@ const formatCount = (count: number | null) => count === null ? "-" : count.toLoc
 const calgaryTime = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", timeStyle: "short" });
 
 function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; full: boolean }) {
+  const [mode, setMode] = useState("Table");
   const busiest = report.records.reduce<LiveReport["records"][number] | undefined>(
     (peak, row) => !peak || row.entrants > peak.entrants ? row : peak, undefined,
   );
@@ -31,13 +34,18 @@ function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; fu
   const rows = (full ? report.records.slice() : report.records.slice(-8)).reverse();
   const intervalLabel = report.intervalMinutes === 60 ? "Hourly" : "15-minute";
 
+  const table = !full || mode === "Table";
   return (
     <FeaturePanel
       eyebrow="People counter"
       title="Visitor flow"
       description={busiest ? `${intervalLabel} readings · Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
     >
-      <table className="report-table report-table--attendance">
+      {full && <div className="view-switch" role="group" aria-label="Attendance view">
+        {["Table", "Graph", "By hour"].map(item =>
+          <button key={item} type="button" onClick={() => setMode(item)} aria-pressed={mode === item}>{item}</button>)}
+      </div>}
+      {table ? <table className="report-table report-table--attendance">
         <thead>
           <tr><th scope="col">From</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Est. inside</th></tr>
         </thead>
@@ -52,7 +60,7 @@ function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; fu
             </tr>
           ))}
         </tbody>
-      </table>
+      </table> : <AttendanceCharts mode={mode} rows={report.records} interval={report.intervalMinutes} />}
       {!full && rows.length > 0 && <p className="muted">Showing up to eight intervals, newest first</p>}
     </FeaturePanel>
   );
@@ -137,8 +145,8 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
       : replaying
       ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
       : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
-    { label: "Entries", value: report.summary.entrants, detail: "Includes repeat crossings" },
-    { label: "Exits", value: report.summary.exits, detail: "Includes repeat crossings" },
+    { label: "Entries", value: report.source === "live" && !report.records.length ? null : report.summary.entrants, detail: "Includes repeat crossings" },
+    { label: "Exits", value: report.source === "live" && !report.records.length ? null : report.summary.exits, detail: "Includes repeat crossings" },
     { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups" },
   ] : [];
 
@@ -184,7 +192,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
             value={date || latest}
             latest={latest}
             onChange={(nextDate) => {
-              if (nextDate === date) return;
+              if (nextDate === (date || latest)) return;
               // Reinicio la simulación cuando cambio de día
               setReplayStart(null);
               setElapsed(0);
@@ -250,11 +258,11 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
               </button>
             )}
             {demo && !sparkDay && replaying && (
-              <p>
-                <strong>{replayClock(demo, elapsed)} Calgary time</strong>
-                {" · "}
-                {elapsed >= duration ? "Simulation complete" : "5 simulated minutes per second · Reports update every 15 minutes"}
-              </p>
+              <div className="replay-progress">
+                <p><strong>{replayClock(demo, elapsed)} Calgary time</strong>
+                  <span>{elapsed >= duration ? "Simulation complete" : "5 min per second · Updates every 15 min"}</span></p>
+                <progress aria-label="Simulated day" max={duration} value={elapsed} />
+              </div>
             )}
           </div>
         )}
@@ -271,7 +279,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
                 {metrics.map((metric) => (
                   <section className="metric-card" key={metric.label}>
                     <h3>{metric.label}</h3>
-                    <p className="metric-value">{formatCount(metric.value)}</p>
+                    <p className="metric-value" key={metric.value}>{formatCount(metric.value)}</p>
                     <p className="metric-detail">{metric.detail}</p>
                   </section>
                 ))}
@@ -282,7 +290,13 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
           {report && view === "attendance" && <AttendancePanel report={report} full />}
           {view === "tickets" && (
             <>
-              {ticketScans && <TicketScanReport day={ticketScans} breakdown />}
+              {ticketScans && <>
+                <TicketValue key={exportMode + ticketScans.date + Boolean(sparkDay)}
+                  day={ticketScans} imported={sparkDay ? sparkDays : undefined} live={live}
+                  cutoff={sparkDay ? "24:00" : liveDay?.ticketCutoff ?? (demo && replaying
+                    ? replayClock(demo, Math.floor(elapsed / 15) * 15) : "16:00")} />
+                <TicketScanReport day={ticketScans} breakdown />
+              </>}
               {!live && <SparkTicketScans day={sparkDay} onOpen={(days) => {
                 setSparkDays(days);
                 setSparkDate(days[0]?.date ?? "");

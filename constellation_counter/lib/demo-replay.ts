@@ -1,5 +1,5 @@
 import type { DemoReport } from "./demo-data";
-import { sparkUsageDay } from "./spark-usage-report";
+import { sparkUsageDay } from "./spark-usage-report.ts";
 
 export function replayDuration(report: DemoReport) {
   return report.records.length * report.intervalMinutes;

@@ -32,6 +32,15 @@ export function makeDemoTicketScans(date: string, readings: readonly { time: str
       const qty = Math.round((weekend ? rate.weekend : rate.weekday) * shape * jitter);
 
       // I use fake access codes and a separate scan pattern from the door counter
+      if (rate.group === "ADM-PAID") {
+        // Split the same scans between four sample fares without changing the daily count
+        const names = ["ADMISSION ADULT", "ADMISSION CHILD", "TIMED ADMISSION STUDENT PREPAID", "TIMED ADMISSION SENIOR PREPAID"];
+        const shares = [0, 0.5, 0.8, 0.9, 1];
+        return names.map((name, i) => ({
+          ScanTime: date + " " + time + ":00", AccessCode: 9100 + i, AccessCodeName: name,
+          ReportGroup: rate.group, Qty: Math.round(qty * shares[i+1]) - Math.round(qty * shares[i]),
+        })).filter(row => row.Qty > 0);
+      }
       return qty === 0 ? [] : [{
         ScanTime: date + " " + time + ":00",
         AccessCode: 9000 + index,

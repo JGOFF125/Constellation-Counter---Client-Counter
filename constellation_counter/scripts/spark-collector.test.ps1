@@ -107,10 +107,13 @@ try {
     Assert-Equal $inventory.Count 3
     Assert-Equal $inventory[0].SiteCode '001'
     $tickets = @(
-        @{ ScanTime = '2026-01-15 09:00:00'; ReportGroup = 'ADM-PAID'; Qty = 12 },
+        @{ ScanTime = '2026-01-15 09:00:00'; ReportGroup = 'ADM-PAID'; AccessCodeName = 'ADMISSION ADULT'; Qty = 12 },
         @{ ScanTime = '2026-01-15 09:15:00'; ReportGroup = 'MEMBERSHIP'; Qty = 5 },
         @{ ScanTime = '2026-01-15 09:15:00'; ReportGroup = 'ADM-PAID'; Qty = 3 }
     )
+    Assert-Fails { Assert-SparkTraffic @{ Rows = @(); IntervalMinutes = 60 } $window }
+    Assert-SparkTraffic @{ Rows = @(); IntervalMinutes = 60 } $summer
+    Assert-Fails { Assert-SparkTicketRows @(@{ ScanTime = '2026-01-15 09:00:00'; ReportGroup = 'ADM-PAID'; Qty = 1; ScannedNetCents = -1 }) $window }
     $report = New-SparkReport -Window $window -Tickets $tickets -Traffic $traffic -CollectedAtUtc (Utc '2026-01-15T19:07:00Z')
     Assert-Fails { New-SparkReport -Window $window -Tickets @(@{ ScanTime = '2026-01-15 12:00:00'; ReportGroup = 'ADM-PAID'; Qty = 1 }) -Traffic $traffic }
     Assert-Fails { New-SparkReport -Window $window -Tickets $tickets -Traffic @{ Rows = @(@{ time = '11:15'; entrants = 1; exits = 1 }); IntervalMinutes = 60 } }

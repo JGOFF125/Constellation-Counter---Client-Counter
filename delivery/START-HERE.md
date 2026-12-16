@@ -117,7 +117,18 @@ Ticket rows are refreshed using complete 15-minute windows. Traf-Sys reports com
 
 For the encrypted Windows files, run the Traf-Sys save command in step 2 again as the task identity, enter the new credential, then run the independent Traf-Sys check. The next task run reads the replacement credential. If using Spark's secret store, update the password there and verify the task receives the new value. No web redeployment is needed. Use the same process for SQL passwords and write SAS renewal; update the read SAS in the Azure application settings separately.
 
-## 8. Sign-off checklist
+## 8. Scanned ticket value
+
+Ticket sales → Show scanned ticket value uses only completed scan rows. The existing five-column export and view work as supplied. Older snapshots without fare names still show counts. Republish them with the updated collector to enable estimates. Compare with previous day uses the same source and Calgary cutoff. Imported CSVs compare all available rows and may cover partial days.
+
+- The pilot uses simulated paid scans split across adult, child, student and senior fares. Prices are CAD from [general admission](https://www.sparkscience.ca/plan-your-visit/admission) and [Fair Entry](https://www.sparkscience.ca/fair-entry-program), checked December 16, 2026. Review the mapping in lib/ticket-value.ts when fares change. The same reference prices apply to both days.
+- Only known ADM-PAID fares are estimated. Unmatched tickets and other groups such as Connections stay in scan counts. Discounts, bundles, repeat scans and advance purchases can make list prices differ from receipts.
+- For recorded values, Spark can supply a ScannedNetCents column in a CSV or add an integer or bigint column to its approved SQL view and set SPARK_SQL_NET_COLUMN in the collector JSON to that column name. Leave the setting out until the view is ready. Each row needs a nonnegative integer total in CAD cents for the scanned tickets in that row, after discounts and excluding taxes. Use zero for confirmed free access. Do not multiply by Qty again. Allocate bundles once and exclude duplicate or refunded value upstream. Validate two dates against the source before use. Never include payment or visitor identifiers.
+- Recorded totals replace estimates across all groups. A day with missing values cannot be compared with a priced day. The scan date can differ from the payment date, so this view cannot report daily cash flow.
+
+If every selected entrance is missing after a complete hour, the collector keeps the previous snapshot. Check the task log and rerun the connection test. Before the first hour closes, ticket updates can still arrive.
+
+## 9. Sign-off checklist
 
 - [ ] Traf-Sys selected site and entrance doors confirmed, including local time and hour-ending convention.
 - [ ] SQL query results match ReportingPlus totals for the chosen day.
