@@ -22,7 +22,7 @@ export default function SparkTicketScans({
     try {
       onOpen(parseSparkUsage(await file.text()));
     } catch (error) {
-      setError(error instanceof Error ? error.message : "We couldn’t open this CSV file");
+      setError(error instanceof Error ? error.message : "This CSV wouldn’t open. Try choosing the file again");
     } finally {
       setLoading(false);
     }

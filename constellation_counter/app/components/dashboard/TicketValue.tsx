@@ -37,18 +37,18 @@ function Comparison({ day, imported, live, cutoff }: Props) {
   }, [date, live, imported]);
 
   const prior = imported ? imported.find(d => d.date === date) : result?.day;
-  if (failed) return <p role="alert">We couldn’t load the previous day’s report. Close the comparison and open it again to try once more</p>;
+  if (failed) return <p role="alert">The previous day’s report didn’t load. Close and reopen the comparison to try again</p>;
   if (!imported && result === undefined) return <p role="status">Loading previous day…</p>;
-  if (!prior) return <p role="status">We couldn’t find a report for {date} here</p>;
-  if (result && result.cutoff < cutoff) return <p role="status">The previous day’s report only goes up to {result.cutoff}, so we can’t compare the same hours</p>;
+  if (!prior) return <p role="status">There’s no report for {date} here</p>;
+  if (result && result.cutoff < cutoff) return <p role="status">The previous day’s report stops at {result.cutoff}, so the hours don’t match</p>;
   const a = ticketValue(day, cutoff);
   const b = ticketValue(prior, cutoff);
   if (!a.counted || !b.counted || a.recorded !== b.recorded) {
-    return <p role="status">We can only compare days when both use estimates or both have recorded prices</p>;
+    return <p role="status">To compare two days, both need estimates or both need recorded prices</p>;
   }
   const difference = a.cents - b.cents;
   return <div className="value-compare" role="status">
-    <p>{imported ? "We used everything in your file, so either day could be missing some hours" : "Both days from 09:00 to " + cutoff + " Calgary time"}</p>
+    <p>{imported ? "This comparison uses the hours in your file, which may leave gaps on either day" : "Both days from 09:00 to " + cutoff + " Calgary time"}</p>
     {[{date: day.date, value:a}, {date, value:b}].map(({date, value}) =>
       <div key={date}>
         <time dateTime={date}>{shortDate(date)}</time>
@@ -82,7 +82,7 @@ export default function TicketValue(props: Props) {
         </li>)}
       </ul>}
       <p>{value.recorded ? "This is the net value of the tickets scanned that day. People may have paid for them earlier." :
-        <>We estimated this using <a href="https://www.sparkscience.ca/plan-your-visit/admission" target="_blank" rel="noreferrer">Spark’s public ticket prices</a> and the <a href="https://www.sparkscience.ca/fair-entry-program" target="_blank" rel="noreferrer">Fair Entry discount</a>. We only counted paid tickets we could match to a price, so memberships, Connections and other groups are left out. Scans don’t tell us what people actually paid.</>}</p>
+        <>I based this estimate on <a href="https://www.sparkscience.ca/plan-your-visit/admission" target="_blank" rel="noreferrer">Spark’s public ticket prices</a> and the <a href="https://www.sparkscience.ca/fair-entry-program" target="_blank" rel="noreferrer">Fair Entry discount</a>. I only included paid tickets I could match to a price, so memberships, Connections and other groups don’t count toward the total. Scans don’t show what people actually paid.</>}</p>
       <button className="compare-button" type="button" aria-expanded={compare} onClick={() => setCompare(!compare)}>
         {compare ? "Hide comparison" : "Compare with previous day"}
       </button>

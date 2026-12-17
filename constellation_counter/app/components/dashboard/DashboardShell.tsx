@@ -113,13 +113,13 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (live && data.latest) setLatest(data.latest);
-        if (!response.ok) throw new Error(data.message ?? "We couldn’t load this report");
+        if (!response.ok) throw new Error(data.message ?? "This report didn’t load. Please try again");
         setReport(live ? data.report : data);
         setError("");
         if (!live && !date) setLatest(data.date);
       } catch (error) {
         if (!controller.signal.aborted) {
-          setError(error instanceof Error ? error.message : "We couldn’t load this report");
+          setError(error instanceof Error ? error.message : "This report didn’t load. Please try again");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -141,7 +141,7 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
 
   const metrics = report ? [
     report.source === "live"
-      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: "We use the opening count and the latest complete reading" }
+      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: "From the opening count and the latest complete reading" }
       : replaying
       ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
       : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Most people inside at once" },
@@ -270,9 +270,9 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
         <div id="view-content" className="view-content" aria-busy={loading && !sparkDay}>
           {!sparkDay && loading && <p role="status">Loading your report…</p>}
           {!sparkDay && error && <p role="alert">{error}</p>}
-          {live && !loading && !error && !report && <p role="status">We don’t have any readings for this day yet</p>}
-          {liveDay?.delayed && <p role="status">The live feed is running behind, so you’re seeing the last report we got</p>}
-          {liveDay?.incompleteAttendance && <p role="status">We’re missing some readings, so the totals only include the ones we have</p>}
+          {live && !loading && !error && !report && <p role="status">No readings for this day yet</p>}
+          {liveDay?.delayed && <p role="status">The live feed is running behind, so you’re seeing the last available report</p>}
+          {liveDay?.incompleteAttendance && <p role="status">Some readings are missing, so the totals may be incomplete</p>}
           {report && view === "overview" && (
             <>
               <div className="metrics-grid">

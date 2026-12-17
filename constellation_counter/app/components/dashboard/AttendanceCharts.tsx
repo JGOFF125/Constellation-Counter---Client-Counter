@@ -72,7 +72,7 @@ function FlowBars({ rows, interval }: {rows: LiveAttendance[]; interval: number}
         </div>)}
       </div>
     </div>
-    {slots.some(s => s.missing) && <p className="muted">Stripes show where we’re missing a reading</p>}
+    {slots.some(s => s.missing) && <p className="muted">Stripes mark missing readings</p>}
     <div className="reading" aria-live="polite">
       <label>From
         <select value={selected && selected !== last.time ? selected : ""} onChange={e => select(e.target.value)}>
