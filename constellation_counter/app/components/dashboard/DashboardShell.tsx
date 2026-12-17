@@ -39,7 +39,7 @@ function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; fu
     <FeaturePanel
       eyebrow="People counter"
       title="Visitor flow"
-      description={busiest ? `${intervalLabel} readings · Busiest arrival interval started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "Readings appear as the replay advances"}
+      description={busiest ? `${intervalLabel} readings · Busiest stretch started at ${busiest.time}` : report.source === "live" ? "Waiting for live readings from the people counters" : "You’ll see the counts change as the day plays out"}
     >
       {full && <div className="view-switch" role="group" aria-label="Attendance view">
         {["Table", "Graph", "By hour"].map(item =>
@@ -61,7 +61,7 @@ function AttendancePanel({ report, full }: { report: DemoReport | LiveReport; fu
           ))}
         </tbody>
       </table> : <AttendanceCharts mode={mode} rows={report.records} interval={report.intervalMinutes} />}
-      {!full && rows.length > 0 && <p className="muted">Showing up to eight intervals, newest first</p>}
+      {!full && rows.length > 0 && <p className="muted">Up to 8 readings, newest first</p>}
     </FeaturePanel>
   );
 }
@@ -113,13 +113,13 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (live && data.latest) setLatest(data.latest);
-        if (!response.ok) throw new Error(data.message ?? "Unable to load the report");
+        if (!response.ok) throw new Error(data.message ?? "We couldn’t load this report");
         setReport(live ? data.report : data);
         setError("");
         if (!live && !date) setLatest(data.date);
       } catch (error) {
         if (!controller.signal.aborted) {
-          setError(error instanceof Error ? error.message : "Unable to load the report");
+          setError(error instanceof Error ? error.message : "We couldn’t load this report");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -141,13 +141,13 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
 
   const metrics = report ? [
     report.source === "live"
-      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: "Based on the latest complete interval and a confirmed opening count" }
+      ? { label: "Estimated occupancy", value: report.summary.estimatedOccupancy, detail: "We use the opening count and the latest complete reading" }
       : replaying
       ? { label: "Estimated occupancy now", value: report.summary.entrants - report.summary.exits, detail: "People inside at the simulated time" }
-      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Largest estimated count inside" },
-    { label: "Entries", value: report.source === "live" && !report.records.length ? null : report.summary.entrants, detail: "Includes repeat crossings" },
-    { label: "Exits", value: report.source === "live" && !report.records.length ? null : report.summary.exits, detail: "Includes repeat crossings" },
-    { label: "Ticket scans", value: report.ticketScans.scans, detail: "Scans across all report groups" },
+      : { label: "Peak estimated occupancy", value: report.summary.peakOccupancy, detail: "Most people inside at once" },
+    { label: "Entries", value: report.source === "live" && !report.records.length ? null : report.summary.entrants, detail: "Counts each time someone passes through" },
+    { label: "Exits", value: report.source === "live" && !report.records.length ? null : report.summary.exits, detail: "Counts each time someone passes through" },
+    { label: "Ticket scans", value: report.ticketScans.scans, detail: "All ticket categories combined" },
   ] : [];
 
   return (
@@ -219,9 +219,9 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
               {liveDay && <span>Last received {calgaryTime.format(new Date(liveDay.collectedAt))} Calgary time</span>}
             </p>
           ) : sparkDay ? (
-            <p><strong>Spark export</strong><span>Recorded ticket scans from the CSV you opened</span></p>
+            <p><strong>Spark export</strong><span>You’re looking at scans from your CSV file</span></p>
           ) : (
-            <p><strong>Demo data</strong><span>Simulated entrance readings, ticket categories and admission scans</span></p>
+            <p><strong>Demo data</strong><span>These visitor counts and ticket scans are simulated</span></p>
           )}
         </div>
 
@@ -268,11 +268,11 @@ export default function DashboardShell({ live = false }: { live?: boolean }) {
         )}
 
         <div id="view-content" className="view-content" aria-busy={loading && !sparkDay}>
-          {!sparkDay && loading && <p role="status">Loading report.</p>}
+          {!sparkDay && loading && <p role="status">Loading your report…</p>}
           {!sparkDay && error && <p role="alert">{error}</p>}
-          {live && !loading && !error && !report && <p role="status">No Spark readings have been published for this date yet</p>}
-          {liveDay?.delayed && <p role="status">The live feed is delayed. Showing the last report received</p>}
-          {liveDay?.incompleteAttendance && <p role="status">Some counter intervals are missing. Attendance totals cover the readings received</p>}
+          {live && !loading && !error && !report && <p role="status">We don’t have any readings for this day yet</p>}
+          {liveDay?.delayed && <p role="status">The live feed is running behind, so you’re seeing the last report we got</p>}
+          {liveDay?.incompleteAttendance && <p role="status">We’re missing some readings, so the totals only include the ones we have</p>}
           {report && view === "overview" && (
             <>
               <div className="metrics-grid">

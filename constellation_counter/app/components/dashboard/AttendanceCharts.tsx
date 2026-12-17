@@ -6,7 +6,7 @@ const count = (n: number) => n.toLocaleString("en-CA");
 
 function ArrivalShare({ rows }: {rows: LiveAttendance[]}) {
   const total = rows.reduce((sum, r) => sum + r.entrants, 0);
-  if (!total) return <p className="chart-empty">No entries recorded yet</p>;
+  if (!total) return <p className="chart-empty">No entries to show yet</p>;
   const hours = new Map<string, number>();
   for (const row of rows) {
     const hour = row.time.slice(0, 2) + ":00";
@@ -72,7 +72,7 @@ function FlowBars({ rows, interval }: {rows: LiveAttendance[]; interval: number}
         </div>)}
       </div>
     </div>
-    {slots.some(s => s.missing) && <p className="muted">Striped intervals have no reading</p>}
+    {slots.some(s => s.missing) && <p className="muted">Stripes show where we’re missing a reading</p>}
     <div className="reading" aria-live="polite">
       <label>From
         <select value={selected && selected !== last.time ? selected : ""} onChange={e => select(e.target.value)}>
@@ -82,7 +82,7 @@ function FlowBars({ rows, interval }: {rows: LiveAttendance[]; interval: number}
       </label>
       <span><i/>{count(current.entrants)} in</span>
       <span><i/>{count(current.exits)} out</span>
-      <span>{current.occupancy === null ? "Inside unknown" : count(current.occupancy) + " est. inside"}</span>
+      <span>{current.occupancy === null ? "No estimate yet" : count(current.occupancy) + " est. inside"}</span>
     </div>
   </figure>;
 }

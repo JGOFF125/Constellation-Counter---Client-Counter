@@ -38,7 +38,7 @@ export default function TicketScanReport({ day, breakdown = false }: { day: Spar
       <table className="report-table scan-groups" aria-label="Daily scans by report group">
         <thead><tr><th scope="col">Report group</th><th scope="col" aria-sort="descending">Scans</th></tr></thead>
         <tbody>
-          {!visible.length && <tr><td colSpan={2}>No ticket scans reported</td></tr>}
+          {!visible.length && <tr><td colSpan={2}>No ticket scans to show</td></tr>}
           {visible.map(({ group, scans }) => (
             <tr key={group}>
               <th scope="row">{groupName(group)}
@@ -57,7 +57,7 @@ export default function TicketScanReport({ day, breakdown = false }: { day: Spar
         <table className="report-table report-table--scan-intervals" aria-label="15-minute scans by report group">
           <thead><tr><th scope="col">Interval starts</th><th scope="col">Report group</th><th scope="col">Scans</th></tr></thead>
           <tbody>
-            {day.intervals.length === 0 && <tr><td colSpan={3}>No scans in the reported intervals</td></tr>}
+            {day.intervals.length === 0 && <tr><td colSpan={3}>No scans for these time slots</td></tr>}
             {day.intervals.flatMap(({ time, groups }) => groups.map(({ group, scans }) => (
               <tr key={`${time}:${group}`}>
                 <th scope="row"><time dateTime={time}>{time}</time></th>

@@ -22,7 +22,7 @@ export default function SparkTicketScans({
     try {
       onOpen(parseSparkUsage(await file.text()));
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not open the Spark CSV export");
+      setError(error instanceof Error ? error.message : "We couldn’t open this CSV file");
     } finally {
       setLoading(false);
     }
@@ -32,7 +32,7 @@ export default function SparkTicketScans({
     <FeaturePanel
       eyebrow="Spark export"
       title="Import ticket scans"
-      description="Choose a Spark CSV export. The file stays in this browser."
+      description="Open a Spark CSV to see your ticket scans. Your file stays in this browser"
     >
       <div className="spark-export-controls">
         <label>
