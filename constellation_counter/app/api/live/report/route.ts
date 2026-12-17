@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   } catch {
     // Evito guardar enlaces con credenciales o datos del reporte en los logs
     console.error("Live attendance report unavailable");
-    return reply({ message: "Live data is unavailable. The dashboard will retry automatically", latest, date }, 503);
+    return reply({ message: "Live updates are taking longer than usual. The dashboard will try again shortly", latest, date }, 503);
   }
 }
 

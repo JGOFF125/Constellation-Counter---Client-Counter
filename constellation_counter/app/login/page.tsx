@@ -27,7 +27,7 @@ export default function LoginPage() {
 
     // Limpio el correo antes de compararlo
     if (email.trim().toLowerCase() !== testEmail || password !== testPassword) {
-      setError("Invalid Email or Password");
+      setError("Check your email and password and try again");
       setLoading(false);
       return;
     }
@@ -46,13 +46,13 @@ export default function LoginPage() {
           <br />
           More possibility
         </h1>
-        <p>A shared view of attendance</p>
+        <p>See how busy Spark gets throughout the day</p>
       </section>
       <section className="login-form-area">
         <div className="login-card">
           <p className="eyebrow">WELCOME TO THE PROTOTYPE</p>
           <h2>Take a look inside</h2>
-          <p>Use the demo account to explore the planned dashboard</p>
+          <p>Use the demo account below to try the dashboard</p>
           {error && (
             <p className="login-error" role="alert">
               {error}
